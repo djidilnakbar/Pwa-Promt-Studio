@@ -1,12 +1,18 @@
-/* Service worker Prompt PWA Studio
-   Strategi: app shell di-cache saat install, aset lain memakai stale-while-revalidate. */
-const VERSION = 'v1.4.1';
-const SHELL_CACHE = 'pps-shell-' + VERSION;
-const RUNTIME_CACHE = 'pps-runtime-' + VERSION;
-const SHELL = [
+/* Prompt PWA service worker: cache shell same-origin dan fallback offline. */
+'use strict';
+
+var CACHE_VERSION = 'prompt-pwa-v2';
+var SHELL_CACHE = CACHE_VERSION + '-shell';
+var RUNTIME_CACHE = CACHE_VERSION + '-runtime';
+
+var SHELL_FILES = [
   './',
   './index.html',
+  './offline.html',
   './manifest.webmanifest',
+  './pwa-install.css',
+  './pwa-install.js',
+  './pwa-register.js',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -17,58 +23,82 @@ const SHELL = [
 
 self.addEventListener('install', function (event) {
   event.waitUntil(
-    caches.open(SHELL_CACHE)
-      .then(function (cache) { return cache.addAll(SHELL); })
-      .then(function () { return self.skipWaiting(); })
+    caches.open(SHELL_CACHE).then(function (cache) {
+      var urls = SHELL_FILES.map(function (path) {
+        return new URL(path, self.registration.scope).href;
+      });
+      return cache.addAll(urls);
+    })
   );
 });
 
 self.addEventListener('activate', function (event) {
   event.waitUntil(
-    caches.keys()
-      .then(function (keys) {
-        return Promise.all(keys
-          .filter(function (k) { return k !== SHELL_CACHE && k !== RUNTIME_CACHE; })
-          .map(function (k) { return caches.delete(k); }));
-      })
-      .then(function () { return self.clients.claim(); })
+    caches.keys().then(function (cacheNames) {
+      return Promise.all(cacheNames.map(function (cacheName) {
+        var isLegacyAppCache = cacheName.indexOf('pps-shell-') === 0 ||
+          cacheName.indexOf('pps-runtime-') === 0;
+        var isOldPromptPwaCache = cacheName.indexOf('prompt-pwa-') === 0 &&
+          cacheName !== SHELL_CACHE && cacheName !== RUNTIME_CACHE;
+        if (isLegacyAppCache || isOldPromptPwaCache) {
+          return caches.delete(cacheName);
+        }
+        return Promise.resolve(false);
+      }));
+    }).then(function () {
+      return self.clients.claim();
+    })
   );
 });
 
-function staleWhileRevalidate(request) {
-  return caches.open(RUNTIME_CACHE).then(function (cache) {
-    return caches.match(request).then(function (cached) {
-      var network = fetch(request).then(function (response) {
-        if (response && (response.ok || response.type === 'opaque')) cache.put(request, response.clone());
-        return response;
-      }).catch(function () { return cached; });
-      return cached || network;
-    });
-  });
+function isCacheableSameOriginResponse(response, requestUrl) {
+  return Boolean(
+    response &&
+    response.ok &&
+    response.type === 'basic' &&
+    requestUrl.origin === self.location.origin
+  );
 }
 
 self.addEventListener('fetch', function (event) {
   var request = event.request;
-  if (request.method !== 'GET') return;
-  var url = new URL(request.url);
+  if (!request || request.method !== 'GET') return;
 
-  // Navigasi: coba jaringan dulu, jika offline pakai index.html dari cache
+  var requestUrl = new URL(request.url);
+  if (requestUrl.origin !== self.location.origin) return;
+
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request).then(function (response) {
-        var copy = response.clone();
-        caches.open(SHELL_CACHE).then(function (c) { c.put('./index.html', copy); });
-        return response;
-      }).catch(function () {
-        return caches.match('./index.html').then(function (r) { return r || caches.match('./'); });
+      fetch(request).catch(function () {
+        return caches.match(request).then(function (cachedPage) {
+          if (cachedPage) return cachedPage;
+          return caches.match(new URL('./index.html', self.registration.scope).href)
+            .then(function (cachedIndex) {
+              return cachedIndex || caches.match(
+                new URL('./offline.html', self.registration.scope).href
+              );
+            });
+        });
       })
     );
     return;
   }
 
-  // Font Google dan aset satu origin
-  var isFont = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
-  if (isFont || url.origin === self.location.origin) {
-    event.respondWith(staleWhileRevalidate(request));
-  }
+  event.respondWith(
+    caches.match(request).then(function (cachedResponse) {
+      if (cachedResponse) return cachedResponse;
+
+      return fetch(request).then(function (networkResponse) {
+        if (!isCacheableSameOriginResponse(networkResponse, requestUrl)) {
+          return networkResponse;
+        }
+        var responseCopy = networkResponse.clone();
+        return caches.open(RUNTIME_CACHE).then(function (cache) {
+          return cache.put(request, responseCopy).then(function () {
+            return networkResponse;
+          });
+        });
+      });
+    })
+  );
 });
