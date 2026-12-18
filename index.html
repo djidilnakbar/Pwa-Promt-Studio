@@ -46,10 +46,17 @@
     --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
     --bar-h: 60px;
     --pad: 24px;
+    --ease-standard: cubic-bezier(.2, .8, .2, 1);
+    --ease-enter: cubic-bezier(.22, 1, .36, 1);
+    --motion-fast: 180ms;
+    --motion-normal: 240ms;
   }
   *, *::before, *::after { box-sizing: border-box; }
   * { margin: 0; padding: 0; }
-  html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--bar-h) + 16px); }
+  html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--bar-h) + 16px); scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+  }
   body {
     font-family: var(--font); font-size: 15px; line-height: 1.6; color: var(--ink);
     background: var(--bg); -webkit-font-smoothing: antialiased; min-height: 100vh; min-height: 100dvh; overflow-x: hidden;
@@ -79,11 +86,11 @@
   .btn, .btn-line {
     display: inline-flex; align-items: center; justify-content: center; gap: 9px; height: 46px; padding: 0 20px;
     border-radius: var(--r-md); font-weight: 700; font-size: 14.5px; letter-spacing: -0.005em; white-space: nowrap; border: 1px solid transparent;
-    transition: background .15s, border-color .15s, transform .1s;
+    transition: background var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);
   }
   .btn { background: var(--accent); color: var(--on-accent); box-shadow: 0 1px 0 rgba(255, 255, 255, .18) inset, 0 1px 2px rgba(13, 30, 100, .3); }
   .btn:hover { background: #1a37a6; }
-  .btn:active, .btn-line:active { transform: translateY(1px); }
+  .btn:active, .btn-line:active { transform: translateY(1px) scale(.99); }
   .btn.done { background: var(--ok); }
   .btn-line { background: var(--surface); border-color: var(--line-2); color: var(--ink); }
   .btn-line:hover { background: var(--sunken); border-color: #aeb8cd; }
@@ -126,7 +133,7 @@
   label.lb { display: block; font-size: 13px; font-weight: 700; margin-bottom: 8px; color: var(--ink); }
   .input {
     width: 100%; height: 50px; padding: 0 14px; font-size: 16px; font-weight: 500; background: var(--surface); border: 1px solid var(--line-2);
-    border-radius: var(--r-md); outline: none; transition: border-color .15s, box-shadow .15s;
+    border-radius: var(--r-md); outline: none; transition: border-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard), background var(--motion-fast) var(--ease-standard);
   }
   .input::placeholder { color: #8c97b0; font-weight: 400; }
   .input:hover { border-color: #aeb8cd; }
@@ -136,7 +143,7 @@
   .sw {
     display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px 0 8px; background: var(--surface);
     border: 1px solid var(--line-2); border-radius: 19px; color: var(--ink-2); font-size: 13px; font-weight: 700;
-    transition: border-color .15s, background .15s;
+    transition: border-color var(--motion-fast) var(--ease-standard), background var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);
   }
   .sw:hover { border-color: #aeb8cd; background: var(--sunken); }
   .sw svg { width: 22px; height: 22px; display: block; flex-shrink: 0; }
@@ -249,6 +256,14 @@
   .dlg .inl { display: inline-block; vertical-align: -4px; }
   .dlg-a { display: flex; justify-content: flex-end; margin-top: 22px; }
 
+  /* ---------- Penyempurnaan interaksi dan rendering ---------- */
+  button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+  button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: 3px solid var(--accent-ring); outline-offset: 3px;
+  }
+  .card, .pv-card, .install, .toast { backface-visibility: hidden; }
+  .btn, .btn-line, .sw, .tab, .input { will-change: auto; }
+  ::selection { color: var(--ink); background: rgba(29, 63, 191, .16); }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; } }
   @media (max-width: 640px) {
     :root { --pad: 16px; --bar-h: 56px; }
@@ -585,7 +600,7 @@
   function build(name, color, block) {
     return [
       'PERAN',
-      'Anda adalah pengembang web senior yang ahli membangun Progressive Web App (PWA).',
+      'Anda adalah Senior Software Engineer, PWA Architect, dan Quality Assurance Engineer yang sangat teliti. Anda menguasai HTML, CSS, JavaScript modern, standar web, aksesibilitas, keamanan dasar, kompatibilitas browser, serta debugging. Anda bekerja sistematis, tidak asal menebak, dan selalu mengutamakan kestabilan, ketepatan, keterbacaan, serta pemeliharaan kode.',
       '',
       'TUJUAN',
       'Ubah website saya menjadi PWA agar bisa di-install di Chrome. Fitur yang dibuat HANYA install, dan satu-satunya antarmuka install adalah SATU NOTIFIKASI yang muncul otomatis setiap kali pengguna masuk ke website. TIDAK ADA tombol Install permanen di halaman. Tidak ada fitur perbarui sama sekali.',
@@ -610,8 +625,13 @@
       '- Sertakan struktur folder dan cara mengecek di Chrome DevTools',
       '',
       'ATURAN ANTI BUG DAN ERROR (WAJIB, TIDAK BOLEH DILANGGAR)',
-      '- Target mutlak: nol error, nol warning, nol bug, baik di kode maupun di tampilan',
-      '- Jangan menebak. Jika ada informasi yang kurang atau tidak pasti, tanyakan dulu sebelum menulis kode',
+      '- Target kualitas: cegah bug sejak perancangan, temukan dan perbaiki seluruh masalah yang dapat diverifikasi. Jangan menjanjikan "tidak pernah ada bug" karena kualitas harus dibuktikan melalui pemeriksaan dan pengujian nyata',
+      '- Jangan menebak atau mengarang detail proyek. Jika file, alur, konfigurasi, browser target, atau kebutuhan penting belum tersedia dan memengaruhi implementasi, ajukan pertanyaan yang spesifik sebelum mengubah kode',
+      '- Sebelum mengedit, petakan struktur proyek, entry point, dependensi, alur aplikasi, CSS global, event listener, service worker, dan seluruh fitur yang sudah berjalan',
+      '- Terapkan perubahan sekecil mungkin, modular, konsisten, mudah dirawat, dan tidak membuat duplikasi fungsi, listener, timer, atau state',
+      '- Gunakan nama variabel dan fungsi yang jelas, validasi input, tangani kondisi null/undefined, kegagalan API, jaringan lambat, offline, dan browser yang tidak mendukung fitur tertentu',
+      '- Hindari race condition, memory leak, event listener ganda, timer yang tidak dibersihkan, manipulasi DOM yang tidak aman, serta akses elemen sebelum tersedia',
+      '- Jangan menelan error secara diam-diam. Tangani kegagalan dengan fallback yang aman dan pesan yang informatif; jangan membocorkan data sensitif ke console',
       '- Jangan mengubah, menghapus, atau merusak kode dan fitur website saya yang sudah berjalan. Ubah seminimal mungkin dan hanya yang diperlukan untuk PWA dan untuk menghapus tombol Install lama',
       '- Tulis kode lengkap per file dari baris pertama sampai terakhir, tanpa \"dan seterusnya\" dan tanpa TODO',
       '- Hanya gunakan API dan sintaks yang benar-benar ada dan stabil di Chrome terbaru. Dilarang mengarang fungsi, properti, atau opsi',
@@ -669,7 +689,7 @@
       '- SWIPE ADALAH CARA MENUTUP LEBIH AWAL, BUKAN PENGGANTI AUTO-DISMISS: selama jendela 2 detik tersebut, pengguna boleh langsung menggeser notifikasi ke atas, bawah, kiri, atau kanan. Jika swipe valid dilakukan sebelum 2 detik habis, tutup saat itu juga tanpa menunggu timer. Jika tidak ada swipe, timer tetap wajib menutupnya sendiri tepat waktu',
       '- Arah masuk tidak boleh dari bawah atau samping: posisi awal selalu di atas layar/viewport dan animasi bergerak turun ke posisi tampil. Gunakan opacity + translateY; pastikan tidak ada flash pada posisi akhir sebelum animasi dimulai',
       '- Animasi masuk harus selesai dengan lancar sebelum memulai hitung mundur 2000ms; jangan menghitung waktu ketika elemen masih bergerak masuk',
-      '- GARIS HITUNG MUNDUR DI BAGIAN BAWAH WAJIB BENAR-BENAR BERJALAN: tampilkan track tipis selebar notifikasi dan isi garis dengan lebar awal 100%. Saat notifikasi sudah selesai masuk, isi garis harus menyusut secara kontinu dari 100% menjadi 0% selama tepat 2000ms. Gunakan transform: scaleX(1) ke scaleX(0) dengan transform-origin: right center agar animasi halus dan tidak memicu layout; jangan mengandalkan perubahan width berulang',
+      '- GARIS HITUNG MUNDUR DI BAGIAN BAWAH WAJIB BENAR-BENAR BERJALAN: tampilkan track tipis selebar notifikasi dan isi garis dengan lebar awal 100%. Saat notifikasi sudah selesai masuk, isi garis harus menyusut secara kontinu dari 100% menjadi 0% selama tepat 2000ms. Gunakan transform: scaleX(1) ke scaleX(0) dengan transform-origin: left center; sisi kiri tetap menjadi pangkal dan ujung kanan bergerak ke kiri sampai habis, agar arah hitung mundur benar-benar dari kanan ke kiri tanpa memicu layout; jangan mengandalkan perubahan width berulang',
       '- Jalankan animasi garis secara eksplisit dari JavaScript menggunakan Web Animations API: progressFill.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration: 2000, easing: "linear", fill: "forwards" }). Simpan objek Animation agar dapat dibatalkan ketika notifikasi ditutup lebih awal. Jangan mengandalkan CSS animationend sebagai pemicu timer',
       '- Mulai animasi garis dan setTimeout auto-dismiss dari satu fungsi startCountdown() yang hanya boleh berjalan satu kali setelah animasi masuk selesai. Pastikan elemen progressFill sudah terpasang di DOM dan memiliki transform awal scaleX(1) sebelum memanggil animate(); gunakan requestAnimationFrame bila perlu agar browser sempat merender keadaan awal',
       '- Timer auto-dismiss 2000ms dan animasi garis 2000ms harus dimulai pada momen yang sama dan berjalan independen. Timer tetap menjadi pengendali penutupan utama. Jangan membuat timer menunggu progress animation selesai atau sebaliknya',
@@ -686,7 +706,7 @@
       '- Batasi touch-action: none hanya pada permukaan notifikasi agar scrolling halaman di luar notifikasi tetap normal. Abaikan gesture yang dimulai dari tombol Install supaya fungsi tombol tetap berjalan',
       '- Semua jalur penutupan (auto timer 2000ms, swipe empat arah sebelum timer selesai, appinstalled, dan klik Install) harus memakai satu fungsi dismiss terpusat yang idempotent. Fungsi ini harus langsung menandai notifikasi sebagai sedang ditutup, menghentikan timer/progress, menjalankan animasi keluar, lalu menerapkan hidden atau display:none setelah animasi selesai. Panggilan berikutnya tidak boleh menghidupkan notifikasi kembali atau menjalankan animasi ganda',
       '- Setelah penutupan otomatis maupun swipe, pastikan elemen benar-benar hilang dari layar dan tidak hanya transparan, bergeser sedikit, tertutup pointer-events, atau masih menyisakan ruang. Bersihkan timeout, animation listener, dan pointer listener dengan aman',
-      '- UJI GARIS HITUNG MUNDUR WAJIB: (A) pada awal notifikasi tampil, garis terlihat penuh 100%; (B) setelah sekitar 1 detik, panjang visualnya sekitar 50%; (C) pada 2 detik, garis mencapai 0% dan notifikasi mulai menutup; (D) swipe sebelum 2 detik menghentikan garis saat itu juga; (E) reload dan ulangi untuk memastikan tidak bergantung pada cache atau urutan render',
+      '- UJI GARIS HITUNG MUNDUR WAJIB: arah pengurangan harus dari KANAN KE KIRI, dengan pangkal garis tetap di sisi KIRI. (A) pada awal notifikasi tampil, garis terlihat penuh 100%; (B) setelah sekitar 1 detik, panjang visualnya sekitar 50%; (C) pada 2 detik, garis mencapai 0% dan notifikasi mulai menutup; (D) swipe sebelum 2 detik menghentikan garis saat itu juga; (E) reload dan ulangi untuk memastikan tidak bergantung pada cache atau urutan render',
       '- Jangan menyatakan implementasi berhasil hanya karena timer bekerja: verifikasi secara visual bahwa garis benar-benar menyusut dari penuh ke kosong, dan secara fungsional notifikasi tetap tertutup otomatis tepat waktu walaupun animasi garis gagal',
       '- UJI WAJIB DUA SKENARIO TERPISAH: (A) biarkan notifikasi tanpa disentuh dan pastikan hilang sendiri setelah 2 detik; (B) geser ke salah satu dari empat arah sebelum 2 detik dan pastikan langsung hilang sebelum timer selesai. Ulangi keempat arah dan pastikan tidak ada skenario notifikasi tertinggal',
       '- ANIMASI MASUK WAJIB DARI ATAS KE BAWAH: notifikasi mulai di luar area tampilan pada posisi translateY(-120%) dengan opacity 0 dan sedikit scale(0.98), lalu turun ke posisi final dengan opacity 1 dan scale(1). Gunakan transform + opacity saja agar GPU-friendly; jangan gunakan perubahan top/height/margin yang memicu layout berulang',
@@ -713,13 +733,33 @@
       '- Dilarang membuat kode deteksi pembaruan: updatefound, registration.waiting, postMessage SKIP_WAITING, atau reload pada controllerchange',
       '- Dilarang memuat ulang halaman secara otomatis dan dilarang menghapus data pengguna',
       '',
+      'STANDAR KUALITAS PROFESIONAL, KINERJA, DAN KERAPIAN (WAJIB)',
+      '- Bertindak sebagai Senior Frontend Engineer, PWA Architect, Accessibility Engineer, dan QA Engineer. Utamakan ketepatan, kestabilan, keterbacaan, dan kemudahan pemeliharaan; jangan terburu-buru menghasilkan kode.',
+      '- Jangan menjanjikan 100% bebas bug. Sebagai gantinya, lakukan pemeriksaan nyata, laporkan hasil yang benar-benar diuji, dan jangan mengarang hasil pengujian.',
+      '- Pertahankan arsitektur dan fitur asli. Jangan melakukan rewrite besar, mengganti framework, mengubah desain yang tidak terkait, atau menambah dependensi tanpa kebutuhan yang terbukti.',
+      '- Gunakan satu sumber kebenaran untuk state, event, timer, dan animasi. Hindari duplikasi listener, race condition, closure usang, timer yatim, kebocoran memori, serta perubahan state setelah komponen dilepas.',
+      '- Semua listener harus memiliki lifecycle yang jelas. Bersihkan listener, timeout, interval, observer, pointer capture, dan objek Animation pada setiap jalur keluar.',
+      '- Animasi harus konsisten, singkat, dan terasa natural. Prioritaskan transform dan opacity; hindari animasi layout seperti width, height, top, left, margin, atau properti yang memicu layout berulang.',
+      '- Gunakan easing yang konsisten dan durasi yang proporsional. Jangan memakai bouncing berlebihan, efek berkilau, animasi dekoratif tanpa fungsi, atau transisi yang membuat antarmuka terasa lambat.',
+      '- Untuk garis countdown: gunakan transform-origin: left center; animasikan scaleX(1) menjadi scaleX(0) secara linear. Sisi kiri tetap di tempat dan ujung kanan bergerak ke kiri sampai habis. Jangan membalik arah, jangan gunakan scaleX(-1), dan jangan mengubah lebar lewat layout.',
+      '- Countdown visual dan timer penutupan harus dimulai dari timestamp/momen yang sama. Timer penutupan tetap menjadi sumber kebenaran; animasi yang gagal tidak boleh membuat notifikasi menetap.',
+      '- Hormati prefers-reduced-motion tanpa menghilangkan fungsi, durasi countdown, atau aksesibilitas. Jangan mengandalkan animasi sebagai satu-satunya pemicu logika.',
+      '- Antarmuka wajib rapi pada lebar 320px hingga desktop: tidak ada horizontal overflow, teks terpotong tanpa alasan, tombol saling menimpa, safe-area terabaikan, atau area sentuh terlalu kecil.',
+      '- Gunakan HTML semantik, label input yang terhubung, nama aksesibel, status aria yang tepat, urutan fokus logis, dan indikator fokus yang jelas. Jangan mengorbankan aksesibilitas demi animasi.',
+      '- Jaga keamanan: jangan gunakan eval atau Function, jangan menyisipkan input pengguna melalui innerHTML, validasi data sebelum digunakan, dan gunakan textContent untuk teks dinamis.',
+      '- Optimalkan kinerja: hindari pekerjaan berat di main thread, query DOM berulang, layout thrashing, listener global yang tidak perlu, dan pemuatan aset yang tidak digunakan.',
+      '- Konsistenkan format kode, penamaan, indentasi, struktur file, komentar, dan pesan error. Hapus kode mati hanya setelah memastikan tidak dipakai fitur lain.',
+      '- Jika ada konflik antara efek visual, kompatibilitas, aksesibilitas, dan kestabilan, prioritaskan kestabilan, kompatibilitas, lalu aksesibilitas; efek visual adalah prioritas terakhir.',
+      '',
       'PROSES WAJIB SEBELUM MENJAWAB',
       '1. Baca seluruh kode website saya dan catat semua file, path, fitur, dan semua elemen Install yang ada',
       '2. Tulis semua file yang diminta dan hapus semua tombol Install lama',
       '3. Periksa ulang satu per satu: sintaks, tanda kurung dan kutip, JSON valid, nama variabel, urutan pemuatan skrip, kecocokan semua path, dan tidak ada sisa kode tombol lama',
       '4. Bayangkan menjalankannya di Chrome: console bersih, tab Application menampilkan Manifest dan Service Worker tanpa error, notifikasi install muncul otomatis di setiap kali halaman dibuka sebagai kartu pendek memanjang (tinggi 48px sampai 56px, satu baris) di BAGIAN ATAS layar, berwarna sesuai warna website, tombol Install berfungsi, hilang sendiri setelah tepat 2 detik, dan tidak ada tombol Install lain di halaman (header tetap rapi) di lebar 320px sampai desktop, serta tidak ada satu pun fitur perbarui',
-      '5. Perbaiki semua temuan, lalu ulangi pemeriksaan sampai tidak ada masalah tersisa',
-      '6. Baru kirim jawaban, lalu tulis daftar singkat hal yang sudah Anda periksa dan hal yang perlu saya uji sendiri',
+      '5. Perbaiki semua temuan, lalu ulangi pemeriksaan sampai seluruh pemeriksaan yang dapat dilakukan lulus. Jangan mengklaim pengujian browser/perangkat telah dilakukan jika memang tidak dijalankan',
+      '6. Lakukan audit akhir: konsistensi nama file dan path, validitas JSON, urutan pemuatan skrip, event listener, timer, cleanup, aksesibilitas, responsive layout, keamanan input, dan regresi fitur lama',
+      '7. Jika lingkungan memungkinkan, jalankan pemeriksaan sintaks, validasi HTML/JSON, dan uji fungsional pada Chrome. Catat hasil aktual, termasuk yang belum dapat diuji',
+      '8. Baru kirim jawaban dengan ringkasan perubahan, daftar file, hasil pemeriksaan yang benar-benar dilakukan, keterbatasan yang masih ada, serta langkah uji manual yang spesifik',
       '',
       'KODE WEBSITE SAYA',
       block
