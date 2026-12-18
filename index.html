@@ -89,6 +89,10 @@
   .btn-line:hover { background: var(--sunken); border-color: #aeb8cd; }
   .btn-line .i { color: var(--accent); }
   .btn-sm { height: 38px; padding: 0 14px; font-size: 13.5px; }
+  #installBtn { height: 40px; padding: 0 18px 0 14px; gap: 9px; border: 1px solid rgba(255, 255, 255, .22); border-radius: 12px; background: linear-gradient(180deg, #2b50d6 0%, var(--accent) 52%, var(--accent-deep) 100%); color: var(--on-accent); font-weight: 700; letter-spacing: .1px; box-shadow: 0 1px 0 rgba(255, 255, 255, .28) inset, 0 6px 16px -4px rgba(20, 41, 122, .5), 0 1px 2px rgba(13, 30, 100, .35); transition: transform .15s, box-shadow .15s, filter .15s; }
+  #installBtn .i { color: var(--on-accent); width: 18px; height: 18px; }
+  #installBtn:hover { background: linear-gradient(180deg, #3157e0 0%, #2146c9 52%, var(--accent-deep) 100%); filter: brightness(1.04); box-shadow: 0 1px 0 rgba(255, 255, 255, .32) inset, 0 10px 22px -6px rgba(20, 41, 122, .55), 0 1px 2px rgba(13, 30, 100, .35); }
+  #installBtn[hidden] { display: none; }
 
   /* ---------- Rangka ---------- */
   .shell { max-width: 1120px; margin: 0 auto; padding: 28px var(--pad) 48px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
@@ -254,8 +258,7 @@
     .privacy, .brand-s { display: none; }
     .shell { padding-top: 20px; }
     .head h1 { font-size: 24px; }
-    .bar #installBtn .lbl { display: none; }
-    .bar #installBtn { padding: 0 12px; }
+    .bar #installBtn { height: 38px; padding: 0 14px 0 11px; gap: 7px; font-size: 13px; }
   }
 </style>
 </head>
@@ -661,7 +664,7 @@
       '1. manifest.json lengkap dengan ikon 192x192 dan 512x512 (termasuk maskable)',
       '2. service-worker.js dengan cache dasar dan halaman offline',
       '3. Tag PWA di <head> dan kode pendaftaran service worker',
-      '4. Tombol "Install Aplikasi" kustom (beforeinstallprompt dan appinstalled)',
+      '4. Tombol "Install Aplikasi" kustom kelas premium (beforeinstallprompt dan appinstalled), dibangun ulang dari nol sesuai bagian POSISI DAN TAMPILAN TOMBOL INSTALL di bawah',
       '',
       'KETENTUAN',
       '- Tampilan profesional, rapi, dan responsif',
@@ -674,10 +677,25 @@
       'ATURAN ANTI BUG DAN ERROR (WAJIB, TIDAK BOLEH DILANGGAR)',
       '- Target mutlak: nol error, nol warning, nol bug, baik di kode maupun di tampilan',
       '- Jangan menebak. Jika ada informasi yang kurang atau tidak pasti, tanyakan dulu sebelum menulis kode',
-      '- Jangan mengubah, menghapus, atau merusak kode dan fitur website saya yang sudah berjalan. Ubah seminimal mungkin dan hanya yang diperlukan untuk PWA',
+      '- Jangan mengubah, menghapus, atau merusak kode dan fitur website saya yang sudah berjalan. Ubah seminimal mungkin dan hanya yang diperlukan untuk PWA. Satu-satunya pengecualian: kode tombol install atau download lama (lihat bagian berikutnya)',
       '- Tulis kode lengkap per file dari baris pertama sampai terakhir, tanpa potongan, tanpa "dan seterusnya", tanpa placeholder, tanpa TODO',
       '- Hanya gunakan API dan sintaks yang benar-benar ada dan stabil di Chrome terbaru. Dilarang mengarang fungsi, properti, atau opsi',
       '- Jangan menambah library, framework, atau CDN baru. Gunakan JavaScript, CSS, dan HTML murni',
+      '',
+      'POSISI DAN TAMPILAN TOMBOL INSTALL (WAJIB SANGAT PROFESIONAL, RAPI, DAN MEWAH)',
+      '- Langkah pertama: cari dan HAPUS TOTAL semua kode tombol install, tombol download, banner, popup, atau elemen pasang aplikasi yang sudah ada di website saya, mencakup HTML, CSS, dan JavaScript-nya, termasuk sisa id, class, dan event listener. Jangan tersisa duplikat. Setelah bersih, bangun satu komponen install baru dari nol',
+      '- Hanya boleh ada SATU komponen install di seluruh halaman. Tidak boleh ada tombol ganda, tidak boleh menimpa menu, logo, atau konten lain',
+      '- Posisi utama di layar lebar: tombol ada di header, rata kanan, sejajar vertikal dengan menu dan logo, dengan jarak kiri dan kanan yang sama rapi. Tinggi tombol 40px sampai 44px, tidak mengubah tinggi header',
+      '- Posisi di ponsel (maks 640px): kartu install melayang di bagian bawah layar, lebar penuh dengan margin 16px, tidak menutupi konten penting, ada tombol tutup, dan memakai env(safe-area-inset-bottom) agar aman di ponsel berponi. Bukan tombol kecil yang berdesakan di header',
+      '- Bentuk kartu atau tombol: sudut membulat konsisten (radius 12px sampai 16px), gradasi halus dari warna tema, border tipis 1px semi transparan, bayangan lembut berlapis, dan kilau tipis saat disorot. Kesan mewah dan bersih, bukan ramai',
+      '- Isi kartu install: ikon aplikasi di kiri, nama aplikasi sebagai judul, satu baris keterangan pendek, lalu tombol utama "Install Aplikasi" dan tombol sekunder "Nanti". Semua rata, sejajar, dan tidak ada teks terpotong',
+      '- Tipografi: pakai font website yang sudah ada, judul tebal 15px sampai 16px, keterangan 13px dengan warna lebih redup, label tombol tebal 14px, jarak antar elemen kelipatan 4px atau 8px',
+      '- Animasi masuk halus (muncul naik dengan fade, 250ms sampai 350ms), hormati prefers-reduced-motion, dan tidak menggeser konten lain (tanpa layout shift)',
+      '- Keadaan tombol lengkap dan rapi: normal, hover, fokus keyboard yang jelas, ditekan, dan nonaktif. Area sentuh minimal 44px',
+      '- Ikon hanya SVG inline. Dilarang emoji, emotikon, atau karakter simbol',
+      '- Dukung mode gelap dan terang jika website saya mendukungnya, dengan kontras teks minimal 4.5:1',
+      '- Komponen disembunyikan total saat aplikasi sudah terpasang, berjalan standalone, atau pengguna menekan "Nanti" (ingat pilihan itu dengan aman, tanpa error jika penyimpanan diblokir)',
+      '- Di iPhone dan Safari, tampilkan komponen yang sama dengan gaya yang sama, berisi petunjuk singkat tiga langkah: ketuk Bagikan, pilih Tambahkan ke Layar Utama, lalu ketuk Tambah',
       '',
       'CHECKLIST TEKNIS PWA',
       '- manifest.json berupa JSON valid (tanpa koma berlebih dan tanpa komentar), memuat name, short_name, start_url, scope, display standalone, background_color, theme_color, dan icons',
@@ -689,8 +707,7 @@
       '- Sediakan halaman offline yang rapi sebagai cadangan saat jaringan mati dan file belum ada di cache',
       '- Pendaftaran service worker dibungkus pengecekan "serviceWorker" in navigator dan penanganan error dengan catch',
       '- Scope dan path service worker harus benar, baik di domain utama maupun di subfolder',
-      '- Tombol install: simpan event beforeinstallprompt, panggil preventDefault, tampilkan tombol hanya saat event tersedia, sembunyikan setelah appinstalled atau saat sudah berjalan standalone',
-      '- Untuk iPhone dan Safari yang tidak punya beforeinstallprompt, tampilkan petunjuk manual berupa teks singkat, bukan error',
+      '- Logika install: simpan event beforeinstallprompt, panggil preventDefault, tampilkan komponen hanya saat event tersedia, panggil prompt() saat tombol ditekan, sembunyikan setelah appinstalled atau saat sudah berjalan standalone',
       '- Tangani semua kondisi tepi: tanpa dukungan service worker, offline, aplikasi sudah terinstal, install dibatalkan, dan versi baru tersedia',
       '',
       'TAMPILAN (WAJIB 100% RAPI)',
@@ -700,13 +717,13 @@
       '- Tombol dan area sentuh minimal 44px, teks mudah dibaca, kontras warna cukup',
       '- Wajib memakai ikon SVG inline untuk semua ikon dan ilustrasi, tajam di semua ukuran',
       '- Dilarang keras memakai emoji, emotikon, atau karakter simbol sebagai ikon, baik di tampilan, teks tombol, maupun komentar kode',
-      '- Tampilan website yang sudah ada tidak boleh berubah kecuali untuk menambah tombol install',
+      '- Tampilan website yang sudah ada tidak boleh berubah kecuali komponen install yang dibangun ulang sesuai bagian POSISI DAN TAMPILAN TOMBOL INSTALL',
       '',
       'PROSES WAJIB SEBELUM MENJAWAB',
       '1. Baca seluruh kode website saya dan catat semua file, path, dan fitur yang ada',
       '2. Tulis semua file yang diminta',
       '3. Periksa ulang satu per satu: sintaks, tanda kurung dan kutip, JSON valid, nama variabel, urutan pemuatan skrip, dan kecocokan semua path',
-      '4. Bayangkan menjalankannya di Chrome: apakah console bersih, apakah tab Application menampilkan Manifest dan Service Worker tanpa error, apakah tombol Install muncul',
+      '4. Bayangkan menjalankannya di Chrome: apakah console bersih, apakah tab Application menampilkan Manifest dan Service Worker tanpa error, apakah tombol Install muncul di posisi yang benar, rapi, tidak menimpa elemen lain, dan tidak ada sisa kode install lama',
       '5. Perbaiki semua temuan, lalu ulangi pemeriksaan sampai tidak ada masalah tersisa',
       '6. Baru kirim jawaban, lalu tulis daftar singkat hal yang sudah Anda periksa dan hal yang perlu saya uji sendiri',
       '',
