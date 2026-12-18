@@ -648,13 +648,29 @@
   .pwa-install-action:active { transform: scale(.97); }
   .pwa-install-action:focus-visible { outline: 3px solid var(--accent-ring); outline-offset: 2px; }
   .pwa-progress-track {
-    position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
-    background: color-mix(in srgb, var(--accent) 18%, transparent);
+    position: absolute;
+    z-index: 4;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: block;
+    width: 100%;
+    height: 2px;
+    min-height: 2px;
+    background: var(--line);
     pointer-events: none;
+    overflow: hidden;
   }
   .pwa-progress-fill {
-    width: 100%; height: 100%; background: var(--accent);
-    transform: scaleX(1); transform-origin: left center;
+    display: block;
+    width: 100%;
+    height: 2px;
+    min-height: 2px;
+    background: var(--accent);
+    opacity: 1;
+    transform: scaleX(1);
+    transform-origin: left center;
+    will-change: transform;
   }
   .pwa-install-notice[hidden] { display: none !important; }
   @media (prefers-reduced-motion: reduce) {
@@ -944,6 +960,7 @@
     'DATA APLIKASI',
     'YANG DIBUTUHKAN',
     'KETENTUAN UMUM',
+    'STANDAR PENYUSUNAN DAN KUALITAS PROMPT',
     'ATURAN ANTI BUG DAN ERROR (WAJIB, TIDAK BOLEH DILANGGAR)',
     'CHECKLIST TEKNIS PWA',
     'TAMPILAN (WAJIB 100% RAPI)',
@@ -951,6 +968,7 @@
     'NOTIFIKASI INSTALL: POSISI',
     'NOTIFIKASI INSTALL: WARNA',
     'NOTIFIKASI INSTALL: KEMUNCULAN DAN PERILAKU',
+    'AUDIT KHUSUS GARIS COUNTDOWN (WAJIB DIBUKTIKAN)',
     'HAPUS TOMBOL INSTALL LAMA (WAJIB)',
     'LARANGAN FITUR PERBARUI (WAJIB)',
     'PROSES WAJIB SEBELUM MENJAWAB',
@@ -983,6 +1001,16 @@
       '- Dilarang memakai emoji, emotikon, atau karakter simbol sebagai ikon',
       '- Kode lengkap per file, siap salin, tanpa potongan dan tanpa placeholder',
       '- Sertakan struktur folder dan cara mengecek di Chrome DevTools',
+      '',
+      'STANDAR PENYUSUNAN DAN KUALITAS PROMPT',
+      '- Perlakukan seluruh instruksi ini sebagai spesifikasi kerja dan bukan sekadar referensi. Ikuti setiap persyaratan yang relevan, tetapi jangan mengarang kemampuan browser atau menjanjikan hasil yang tidak dapat dibuktikan.',
+      '- Sebelum menulis kode, rangkum pemahaman terhadap tujuan, batasan, fitur yang harus dipertahankan, file yang akan disentuh, dan risiko regresi. Jika informasi penting tidak tersedia, ajukan hanya pertanyaan yang benar-benar menghalangi implementasi.',
+      '- Susun implementasi berdasarkan temuan audit proyek. Bedakan fakta yang ditemukan, asumsi yang perlu dikonfirmasi, perubahan yang direncanakan, dan hal yang tidak dapat diuji.',
+      '- Prioritaskan satu sumber kebenaran untuk state, event, timer, dan animasi. Jangan membuat implementasi kedua jika fungsi serupa sudah tersedia; evaluasi dan rapikan alur yang ada.',
+      '- Jika dua instruksi saling bertentangan, utamakan keamanan, kompatibilitas, aksesibilitas, dan kestabilan. Jelaskan konflik dan keputusan teknisnya, jangan diam-diam mengabaikan persyaratan.',
+      '- Hasil akhir harus spesifik terhadap file proyek yang diberikan. Jangan memberikan contoh generik sebagai pengganti perubahan nyata dan jangan mengganti nama file/path tanpa memperbarui semua referensinya.',
+      '- Kode yang dihasilkan harus lengkap, konsisten, dapat dipelihara, dan tidak mengandung placeholder, TODO, fungsi fiktif, dependensi baru yang tidak diminta, atau klaim pengujian palsu.',
+      '- Prompt akhir wajib jelas dan dapat dieksekusi: setiap persyaratan harus menyebut perilaku yang diharapkan, batasan, serta cara verifikasi yang sesuai.',
       '',
       'ATURAN ANTI BUG DAN ERROR (WAJIB, TIDAK BOLEH DILANGGAR)',
       '- Target kualitas: cegah bug sejak perancangan, temukan dan perbaiki seluruh masalah yang dapat diverifikasi. Jangan menjanjikan "tidak pernah ada bug" karena kualitas harus dibuktikan melalui pemeriksaan dan pengujian nyata',
@@ -1049,7 +1077,7 @@
       '- SWIPE ADALAH CARA MENUTUP LEBIH AWAL, BUKAN PENGGANTI AUTO-DISMISS: selama jendela 2 detik tersebut, pengguna boleh langsung menggeser notifikasi ke atas, bawah, kiri, atau kanan. Jika swipe valid dilakukan sebelum 2 detik habis, tutup saat itu juga tanpa menunggu timer. Jika tidak ada swipe, timer tetap wajib menutupnya sendiri tepat waktu',
       '- Arah masuk tidak boleh dari bawah atau samping: posisi awal selalu di atas layar/viewport dan animasi bergerak turun ke posisi tampil. Gunakan opacity + translateY; pastikan tidak ada flash pada posisi akhir sebelum animasi dimulai',
       '- Animasi masuk harus selesai dengan lancar sebelum memulai hitung mundur 2000ms; jangan menghitung waktu ketika elemen masih bergerak masuk',
-      '- GARIS HITUNG MUNDUR DI BAGIAN BAWAH WAJIB BENAR-BENAR BERJALAN: tampilkan track tipis selebar notifikasi dan isi garis dengan lebar awal 100%. Saat notifikasi sudah selesai masuk, isi garis harus menyusut secara kontinu dari 100% menjadi 0% selama tepat 2000ms. Gunakan transform: scaleX(1) ke scaleX(0) dengan transform-origin: left center; sisi kiri tetap menjadi pangkal dan ujung kanan bergerak ke kiri sampai habis, agar arah hitung mundur benar-benar dari kanan ke kiri tanpa memicu layout; jangan mengandalkan perubahan width berulang',
+      '- ARAH COUNTDOWN WAJIB KE KIRI (TIDAK BOLEH TERBALIK): pada awal countdown, fill memenuhi track dari ujung kiri sampai ujung kanan (100%). Selama 2000ms, batas/ujung KANAN fill harus bergerak terus ke arah KIRI sampai mencapai pangkal kiri (0%), sedangkan sisi/pangkal KIRI harus tetap diam di tempat. Artinya bagian yang hilang adalah dari sisi kanan terlebih dahulu; jangan membuat fill menyusut dari kiri ke kanan, jangan menggeser seluruh garis ke kiri, dan jangan membalik arah. Implementasi wajib memakai transform: scaleX(1) ke scaleX(0) dengan transform-origin: left center. Jangan gunakan transform-origin: right center, scaleX(-1), animasi width, atau perubahan layout berulang.',
       '- Jalankan animasi garis secara eksplisit dari JavaScript menggunakan Web Animations API: progressFill.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration: 2000, easing: "linear", fill: "forwards" }). Simpan objek Animation agar dapat dibatalkan ketika notifikasi ditutup lebih awal. Jangan mengandalkan CSS animationend sebagai pemicu timer',
       '- Mulai animasi garis dan setTimeout auto-dismiss dari satu fungsi startCountdown() yang hanya boleh berjalan satu kali setelah animasi masuk selesai. Pastikan elemen progressFill sudah terpasang di DOM dan memiliki transform awal scaleX(1) sebelum memanggil animate(); gunakan requestAnimationFrame bila perlu agar browser sempat merender keadaan awal',
       '- TIMER SATU KALI, BUKAN HITUNG ULANG: buat state machine sederhana dengan status hidden, entering, visible, closing, closed. Transisi visible hanya boleh terjadi sekali per kemunculan. startCountdown() wajib idempotent: jika sudah pernah dimulai, sedang berjalan, atau status bukan visible, langsung return. Dilarang memanggil startCountdown dari render, update state, resize, scroll, pointer event, focus, visibilitychange, atau callback animasi progres',
@@ -1074,7 +1102,7 @@
       '- Batasi touch-action: none hanya pada permukaan notifikasi agar scrolling halaman di luar notifikasi tetap normal. Abaikan gesture yang dimulai dari tombol Install supaya fungsi tombol tetap berjalan',
       '- Semua jalur penutupan (auto timer 2000ms, swipe empat arah sebelum timer selesai, appinstalled, dan klik Install) harus memakai satu fungsi dismiss terpusat yang idempotent. Fungsi ini harus langsung menandai notifikasi sebagai sedang ditutup, menghentikan timer/progress, menjalankan animasi keluar, lalu menerapkan hidden atau display:none setelah animasi selesai. Panggilan berikutnya tidak boleh menghidupkan notifikasi kembali atau menjalankan animasi ganda',
       '- Setelah penutupan otomatis maupun swipe, pastikan elemen benar-benar hilang dari layar dan tidak hanya transparan, bergeser sedikit, tertutup pointer-events, atau masih menyisakan ruang. Bersihkan timeout, animation listener, dan pointer listener dengan aman',
-      '- UJI GARIS HITUNG MUNDUR WAJIB: arah pengurangan harus dari KANAN KE KIRI, dengan pangkal garis tetap di sisi KIRI. (A) pada awal notifikasi tampil, garis terlihat penuh 100%; (B) setelah sekitar 1 detik, panjang visualnya sekitar 50%; (C) pada 2 detik, garis mencapai 0% dan notifikasi mulai menutup; (D) swipe sebelum 2 detik menghentikan garis saat itu juga; (E) reload dan ulangi untuk memastikan tidak bergantung pada cache atau urutan render',
+      '- UJI ARAH COUNTDOWN KE KIRI WAJIB: pangkal kiri harus tetap pada koordinat yang sama; ujung kanan bergerak mendekat ke kiri. Pada 0ms fill penuh; sekitar 1000ms fill tersisa sekitar 50% dengan sisi kiri tetap; pada 2000ms fill 0%. Pastikan bukan animasi yang membuat ujung kiri bergerak ke kanan. Swipe sebelum 2000ms harus menghentikan fill saat itu juga. Ulangi setelah reload.',
       '- Jangan menyatakan implementasi berhasil hanya karena timer bekerja: verifikasi secara visual bahwa garis benar-benar menyusut dari penuh ke kosong, dan secara fungsional notifikasi tetap tertutup otomatis tepat waktu walaupun animasi garis gagal',
       '- UJI WAJIB DUA SKENARIO TERPISAH: (A) biarkan notifikasi tanpa disentuh dan pastikan hilang sendiri setelah 2 detik; (B) geser ke salah satu dari empat arah sebelum 2 detik dan pastikan langsung hilang sebelum timer selesai. Ulangi keempat arah dan pastikan tidak ada skenario notifikasi tertinggal',
       '- ANIMASI MASUK WAJIB DARI ATAS KE BAWAH: notifikasi mulai di luar area tampilan pada posisi translateY(-120%) dengan opacity 0 dan sedikit scale(0.98), lalu turun ke posisi final dengan opacity 1 dan scale(1). Gunakan transform + opacity saja agar GPU-friendly; jangan gunakan perubahan top/height/margin yang memicu layout berulang',
@@ -1088,6 +1116,20 @@
       '- Bila terjadi appinstalled, langsung sembunyikan notifikasi dan hentikan semua animasi',
       '- Notifikasi memakai role \"status\" dan aria-live \"polite\". Hormati prefers-reduced-motion: tanpa gerak, hanya fade, masa tampil tetap tepat 2 detik',
       '- Jangan tampilkan notifikasi bila aplikasi sudah terinstal atau berjalan standalone (display-mode: standalone atau navigator.standalone). Jangan menampilkan notifikasi yang tombolnya tidak berfungsi',
+      '',
+      'AUDIT KHUSUS GARIS COUNTDOWN (WAJIB DIBUKTIKAN)',
+      '- Jangan menganggap countdown selesai hanya karena timer auto-dismiss bekerja. Garis visual harus benar-benar terlihat dan bergerak; fungsi timer dan indikator visual wajib diuji secara terpisah.',
+      '- Telusuri penyebab garis tidak terlihat: pastikan elemen track dan fill benar-benar dibuat, direferensikan dengan benar, dimasukkan ke DOM, memiliki ukuran terhitung, dan tidak tertutup elemen lain.',
+      '- Periksa computed style untuk height, position, inset, background-color, opacity, visibility, transform, transform-origin, z-index, overflow, dan clipping pada track, fill, serta seluruh ancestor yang relevan.',
+      '- Pastikan track dan fill berada pada lapisan visual paling atas di dalam kartu, mempunyai tinggi minimal 2px, warna kontras, dan tidak tertutup border, pseudo-element, konten, atau stacking context lain.',
+      '- Pastikan transform awal scaleX(1) diterapkan dan sempat dirender sebelum Animation.play/animate dimulai. Gunakan referensi elemen langsung, bukan selector yang rentan salah sasaran.',
+      '- Gunakan satu animasi Web Animations API yang disimpan dalam satu variabel. Animasi visual berjalan linear selama 2000ms dengan transform-origin: left center; pangkal kiri tidak bergerak dan ujung kanan menyusut ke kiri. Jangan gunakan transform-origin: right center, animasikan width, atau gunakan scaleX(-1).',
+      '- Gunakan deadline absolut performance.now() + 2000 sebagai acuan waktu. Timer auto-dismiss tetap menjadi pengendali utama walaupun Web Animations API gagal atau tidak tersedia.',
+      '- Bila Web Animations API gagal, aktifkan fallback visual satu kali tanpa mengubah deadline atau membuat timer baru. Laporkan fallback yang benar-benar digunakan.',
+      '- Verifikasi secara visual pada awal countdown garis terisi penuh, sekitar 1000ms tersisa garis kira-kira setengah, dan saat 2000ms garis habis serta notifikasi ditutup. Jangan menyatakan lulus hanya dari inspeksi kode.',
+      '- Uji secara terpisah: (A) notifikasi dibiarkan tanpa interaksi hingga tertutup otomatis; (B) swipe ke atas; (C) swipe ke bawah; (D) swipe ke kiri; (E) swipe ke kanan; (F) Install; (G) appinstalled. Pastikan setiap jalur menghentikan timer dan animasi dengan benar.',
+      '- Ulangi pengujian setelah reload dan pada lebar 320px, ponsel umum, tablet, serta desktop. Pastikan tidak ada horizontal overflow, garis terpotong, atau notifikasi tertinggal.',
+      '- Jika browser/perangkat tidak tersedia, tandai pengujian tersebut sebagai BELUM DIUJI. Jangan mengganti pengujian nyata dengan kata-kata seperti dibayangkan, diasumsikan, atau seharusnya berhasil.',
       '',
       'HAPUS TOMBOL INSTALL LAMA (WAJIB)',
       '- Cari di seluruh kode website saya semua tombol, tautan, dan elemen Install yang sudah ada, terutama yang ada di header atau baris judul atas, lalu HAPUS TOTAL: elemen HTML-nya, aturan CSS-nya, dan semua kode JavaScript yang menampilkan, menyembunyikan, atau mengikat klik elemen itu (termasuk variabel, id, dan event listener yang tidak terpakai lagi)',
@@ -1109,7 +1151,8 @@
       '- Semua listener harus memiliki lifecycle yang jelas. Bersihkan listener, timeout, interval, observer, pointer capture, dan objek Animation pada setiap jalur keluar.',
       '- Animasi harus konsisten, singkat, dan terasa natural. Prioritaskan transform dan opacity; hindari animasi layout seperti width, height, top, left, margin, atau properti yang memicu layout berulang.',
       '- Gunakan easing yang konsisten dan durasi yang proporsional. Jangan memakai bouncing berlebihan, efek berkilau, animasi dekoratif tanpa fungsi, atau transisi yang membuat antarmuka terasa lambat.',
-      '- Untuk garis countdown: gunakan transform-origin: left center; animasikan scaleX(1) menjadi scaleX(0) secara linear. Sisi kiri tetap di tempat dan ujung kanan bergerak ke kiri sampai habis. Jangan membalik arah, jangan gunakan scaleX(-1), dan jangan mengubah lebar lewat layout.',
+      '- ARAH GARIS COUNTDOWN HARUS KE KIRI: fill mulai penuh; pangkal/sisi kiri tetap diam; ujung kanan bergerak ke kiri sampai habis. Gunakan transform-origin: left center dan animasikan scaleX(1) menjadi scaleX(0) secara linear. Dilarang memakai transform-origin: right center, menggerakkan seluruh elemen ke kiri, membuat ujung kiri bergerak ke kanan, memakai scaleX(-1), atau mengubah width lewat layout.',
+      '- Pastikan track countdown dan fill benar-benar terlihat di atas tepi bawah kartu: track dan fill berupa elemen block dengan tinggi 2px, posisi absolute di dasar kartu, z-index di atas latar kartu, fill berwarna aksen yang kontras, opacity 1, dan tidak tertutup elemen lain. Uji visual bahwa garis penuh saat mulai, sekitar setengah setelah 1 detik, lalu kosong setelah 2 detik.',
       '- Countdown visual dan timer penutupan memakai satu deadline absolut dan satu timer satu-kali. Ketika deadline tercapai, notifikasi langsung masuk status closed dan langsung disembunyikan; dilarang reset, restart, loop, atau muncul kembali pada halaman yang sama.',
       '- Hormati prefers-reduced-motion tanpa menghilangkan fungsi, durasi countdown, atau aksesibilitas. Jangan mengandalkan animasi sebagai satu-satunya pemicu logika.',
       '- Antarmuka wajib rapi pada lebar 320px hingga desktop: tidak ada horizontal overflow, teks terpotong tanpa alasan, tombol saling menimpa, safe-area terabaikan, atau area sentuh terlalu kecil.',
@@ -1128,6 +1171,8 @@
       '6. Lakukan audit akhir: konsistensi nama file dan path, validitas JSON, urutan pemuatan skrip, event listener, timer, cleanup, aksesibilitas, responsive layout, keamanan input, dan regresi fitur lama',
       '7. Jika lingkungan memungkinkan, jalankan pemeriksaan sintaks, validasi HTML/JSON, dan uji fungsional pada Chrome. Catat hasil aktual, termasuk yang belum dapat diuji',
       '8. Baru kirim jawaban dengan ringkasan perubahan, daftar file, hasil pemeriksaan yang benar-benar dilakukan, keterbatasan yang masih ada, serta langkah uji manual yang spesifik',
+      '9. Audit kualitas prompt yang akan dipakai: pastikan tidak ada instruksi ganda yang bertentangan, istilah teknis konsisten, angka/durasi konsisten, urutan kerja logis, dan seluruh kriteria keberhasilan dapat diverifikasi.',
+      '10. Jangan menghapus persyaratan penting hanya untuk mempersingkat prompt. Jika perlu merapikan, pertahankan seluruh maksud teknis dan kelompokkan instruksi berdasarkan prioritas.',
       '',
       'KODE WEBSITE SAYA',
       block
