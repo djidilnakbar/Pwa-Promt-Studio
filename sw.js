@@ -1,12 +1,14 @@
-/* Service worker Prompt PWA Studio
-   Strategi: app shell di-cache saat install, aset lain memakai stale-while-revalidate. */
-const VERSION = 'v1.4.1';
-const SHELL_CACHE = 'pps-shell-' + VERSION;
-const RUNTIME_CACHE = 'pps-runtime-' + VERSION;
-const SHELL = [
+/* Service worker Prompt PWA Studio: cache shell dan fallback offline. */
+'use strict';
+
+var CACHE_PREFIX = 'prompt-pwa-';
+var CACHE_VERSION = 'v2.0.0';
+var SHELL_CACHE = CACHE_PREFIX + 'shell-' + CACHE_VERSION;
+var SHELL_FILES = [
   './',
   './index.html',
   './manifest.webmanifest',
+  './offline.html',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -17,58 +19,62 @@ const SHELL = [
 
 self.addEventListener('install', function (event) {
   event.waitUntil(
-    caches.open(SHELL_CACHE)
-      .then(function (cache) { return cache.addAll(SHELL); })
-      .then(function () { return self.skipWaiting(); })
+    caches.open(SHELL_CACHE).then(function (cache) {
+      return cache.addAll(SHELL_FILES);
+    })
   );
 });
 
 self.addEventListener('activate', function (event) {
   event.waitUntil(
-    caches.keys()
-      .then(function (keys) {
-        return Promise.all(keys
-          .filter(function (k) { return k !== SHELL_CACHE && k !== RUNTIME_CACHE; })
-          .map(function (k) { return caches.delete(k); }));
-      })
-      .then(function () { return self.clients.claim(); })
+    caches.keys().then(function (keys) {
+      return Promise.all(keys.filter(function (key) {
+        return ((key.indexOf(CACHE_PREFIX) === 0) || key.indexOf('pps-shell-') === 0 || key.indexOf('pps-runtime-') === 0) && key !== SHELL_CACHE;
+      }).map(function (key) {
+        return caches.delete(key);
+      }));
+    }).then(function () {
+      return self.clients.claim();
+    })
   );
 });
-
-function staleWhileRevalidate(request) {
-  return caches.open(RUNTIME_CACHE).then(function (cache) {
-    return caches.match(request).then(function (cached) {
-      var network = fetch(request).then(function (response) {
-        if (response && (response.ok || response.type === 'opaque')) cache.put(request, response.clone());
-        return response;
-      }).catch(function () { return cached; });
-      return cached || network;
-    });
-  });
-}
 
 self.addEventListener('fetch', function (event) {
   var request = event.request;
   if (request.method !== 'GET') return;
-  var url = new URL(request.url);
 
-  // Navigasi: coba jaringan dulu, jika offline pakai index.html dari cache
+  var requestUrl = new URL(request.url);
+  if (requestUrl.origin !== self.location.origin) return;
+
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request).then(function (response) {
-        var copy = response.clone();
-        caches.open(SHELL_CACHE).then(function (c) { c.put('./index.html', copy); });
-        return response;
-      }).catch(function () {
-        return caches.match('./index.html').then(function (r) { return r || caches.match('./'); });
+      fetch(request).catch(function () {
+        return caches.match('./index.html').then(function (cachedPage) {
+          if (cachedPage) return cachedPage;
+          return caches.match('./offline.html');
+        });
       })
     );
     return;
   }
 
-  // Font Google dan aset satu origin
-  var isFont = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
-  if (isFont || url.origin === self.location.origin) {
-    event.respondWith(staleWhileRevalidate(request));
-  }
+  event.respondWith(
+    caches.match(request).then(function (cachedResponse) {
+      if (cachedResponse) return cachedResponse;
+      return fetch(request).then(function (response) {
+        if (!response || !response.ok || response.type !== 'basic') return response;
+        var responseCopy = response.clone();
+        caches.open(SHELL_CACHE).then(function (cache) {
+          cache.put(request, responseCopy).catch(function () {});
+        });
+        return response;
+      });
+    }).catch(function () {
+      return new Response('Aset tidak tersedia saat offline.', {
+        status: 503,
+        statusText: 'Service Unavailable',
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+      });
+    })
+  );
 });
