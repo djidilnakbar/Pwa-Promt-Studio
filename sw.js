@@ -1,6 +1,6 @@
 /* Service worker Prompt PWA Studio
    Strategi: app shell di-cache saat install, aset lain memakai stale-while-revalidate. */
-const VERSION = 'v1.3.0';
+const VERSION = 'v1.4.0';
 const SHELL_CACHE = 'pps-shell-' + VERSION;
 const RUNTIME_CACHE = 'pps-runtime-' + VERSION;
 const SHELL = [

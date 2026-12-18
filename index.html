@@ -621,12 +621,20 @@
       '- Tampilan website yang sudah ada tidak boleh berubah kecuali untuk menambah tombol install',
       '',
       'TOMBOL INSTALL (WAJIB SANGAT PROFESIONAL, RAPI, DAN MEWAH)',
-      '- Tempatkan di satu lokasi yang tenang dan permanen: kartu install sebaris di dalam alur halaman, atau tombol ringkas di header. Pilih yang paling serasi dengan tata letak website saya',
+      'POSISI',
+      '- Baca dulu tata letak website saya: grid, lebar maksimum container, margin, jarak, radius sudut, dan gaya tombol yang sudah ada. Posisi tombol install harus terlihat seperti bagian asli dari desain, bukan tempelan',
+      '- Pilih satu posisi utama saja yang paling serasi, maksimal dua titik: (a) tombol ringkas di dalam header, rata kanan, sejajar vertikal dengan elemen header lain, diletakkan sebelum tombol akun atau menu; atau (b) kartu sebaris di awal konten utama, selebar container yang sama dengan konten',
+      '- Sejajarkan tepat dengan tepi kiri dan kanan container konten, gunakan jarak konsisten kelipatan 4px atau 8px, dan tinggi tombol sama dengan tombol terdekat di header',
+      '- Ponsel: gunakan tombol ringkas di header atau kartu sebaris di atas konten. Jangan menaruhnya di area bawah layar yang dipakai navigasi bawah, tombol aksi utama, atau kolom input',
+      '- Desktop: jangan menaruhnya di sudut layar dengan posisi fixed dan jangan memakai tombol melayang yang menutupi isi halaman',
+      '- Kemunculan tidak boleh menggeser atau melompatkan tata letak: sediakan ruang tetap atau animasi tinggi yang halus',
+      '- Setelah ditutup lewat Nanti saja, sisakan satu tombol ringkas yang tenang di header atau footer agar tetap bisa dipakai kapan saja',
+      'KUALITAS DAN KEMEWAHAN',
       '- Dilarang menghalangi apa pun: tidak boleh popup layar penuh, overlay, atau banner melayang yang menutupi konten, menu, tombol, kolom input, bilah bawah, maupun tombol lain milik website saya',
-      '- Jangan muncul paksa saat halaman dibuka. Tampil halus hanya saat event beforeinstallprompt tersedia, tanpa menggeser atau melompatkan tata letak',
+      '- Jangan muncul paksa saat halaman dibuka. Tampil halus hanya saat event beforeinstallprompt tersedia',
       '- Jika memakai posisi fixed, jaga z-index tetap di bawah dialog dan menu website, beri jarak aman dari tombol lain, dan hormati safe-area',
-      '- Desain mewah: ikon aplikasi, judul singkat, satu kalimat manfaat, tombol utama \"Install Aplikasi\" dan tombol sekunder \"Nanti saja\". Pakai warna tema, garis tipis, sudut serasi, bayangan lembut, tipografi bersih, dan spasi lega',
-      '- Tombol \"Nanti saja\" menyembunyikan kartu dan mengingat pilihan di localStorage (dibungkus try/catch) agar tidak mengganggu lagi',
+      '- Desain mewah: ikon aplikasi, judul singkat, satu kalimat manfaat, tombol utama "Install Aplikasi" dan tombol sekunder "Nanti saja". Pakai warna tema, garis tipis, sudut serasi, bayangan lembut, tipografi bersih, dan spasi lega',
+      '- Tombol "Nanti saja" menyembunyikan kartu dan mengingat pilihan di localStorage (dibungkus try/catch) agar tidak mengganggu lagi',
       '- Sembunyikan total saat aplikasi sudah terinstal atau berjalan standalone',
       '- iPhone dan Safari: tampilkan petunjuk manual singkat di dalam kartu yang sama, bukan popup',
       '- Animasi halus dan hemat, hormati prefers-reduced-motion. Area sentuh minimal 44px, fokus keyboard terlihat, label aksesibel',
@@ -648,7 +656,7 @@
   function shortBlock() { return '[tempel kode di sini]'; }
   function colorize(text) {
     return esc(text)
-      .replace(/^(PERAN|TUJUAN|DATA APLIKASI|YANG DIBUTUHKAN|KETENTUAN|ATURAN ANTI BUG DAN ERROR \(WAJIB, TIDAK BOLEH DILANGGAR\)|CHECKLIST TEKNIS PWA|TAMPILAN \(WAJIB 100% RAPI\)|TOMBOL INSTALL \(WAJIB SANGAT PROFESIONAL, RAPI, DAN MEWAH\)|PROSES WAJIB SEBELUM MENJAWAB|KODE WEBSITE SAYA)$/gm, '<span class="k">$1</span>')
+      .replace(/^(PERAN|TUJUAN|DATA APLIKASI|YANG DIBUTUHKAN|KETENTUAN|ATURAN ANTI BUG DAN ERROR \(WAJIB, TIDAK BOLEH DILANGGAR\)|CHECKLIST TEKNIS PWA|TAMPILAN \(WAJIB 100% RAPI\)|TOMBOL INSTALL \(WAJIB SANGAT PROFESIONAL, RAPI, DAN MEWAH\)|POSISI|KUALITAS DAN KEMEWAHAN|PROSES WAJIB SEBELUM MENJAWAB|KODE WEBSITE SAYA)$/gm, '<span class="k">$1</span>')
       .replace(/^\[(tempel kode di sini|\d+ file dilampirkan[^\n]*)\]$/gm, '<span class="p">[$1]</span>')
       .replace(/\[(Nama Aplikasi|Warna Tema)\]/g, '<span class="p">[$1]</span>');
   }
