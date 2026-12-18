@@ -89,10 +89,6 @@
   .btn-line:hover { background: var(--sunken); border-color: #aeb8cd; }
   .btn-line .i { color: var(--accent); }
   .btn-sm { height: 38px; padding: 0 14px; font-size: 13.5px; }
-  #installBtn { height: 40px; padding: 0 18px 0 14px; gap: 9px; border: 1px solid rgba(255, 255, 255, .22); border-radius: 12px; background: linear-gradient(180deg, #2b50d6 0%, var(--accent) 52%, var(--accent-deep) 100%); color: var(--on-accent); font-weight: 700; letter-spacing: .1px; box-shadow: 0 1px 0 rgba(255, 255, 255, .28) inset, 0 6px 16px -4px rgba(20, 41, 122, .5), 0 1px 2px rgba(13, 30, 100, .35); transition: transform .15s, box-shadow .15s, filter .15s; }
-  #installBtn .i { color: var(--on-accent); width: 18px; height: 18px; }
-  #installBtn:hover { background: linear-gradient(180deg, #3157e0 0%, #2146c9 52%, var(--accent-deep) 100%); filter: brightness(1.04); box-shadow: 0 1px 0 rgba(255, 255, 255, .32) inset, 0 10px 22px -6px rgba(20, 41, 122, .55), 0 1px 2px rgba(13, 30, 100, .35); }
-  #installBtn[hidden] { display: none; }
 
   /* ---------- Rangka ---------- */
   .shell { max-width: 1120px; margin: 0 auto; padding: 28px var(--pad) 48px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
@@ -233,6 +229,33 @@
   .checks li.done .ck path { opacity: 1; }
   .preview .btn { width: 100%; margin-top: 12px; }
 
+  /* ---------- Kartu install (sebaris, tidak menutupi apa pun) ---------- */
+  .install {
+    display: flex; align-items: center; gap: 16px; margin-bottom: 20px; padding: 16px 18px; border-radius: var(--r-lg);
+    background: linear-gradient(135deg, #0c1424 0%, #14297a 100%); color: #fff;
+    border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 1px 0 rgba(255, 255, 255, .1) inset, 0 10px 28px rgba(13, 30, 100, .18);
+    animation: inst-in .28s ease-out;
+  }
+  @keyframes inst-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+  .inst-ic { width: 46px; height: 46px; border-radius: 13px; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .22); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .inst-ic .i { width: 22px; height: 22px; color: #fff; }
+  .inst-tx { min-width: 0; margin-right: auto; }
+  .inst-t { font-weight: 800; font-size: 15px; letter-spacing: -0.015em; line-height: 1.3; }
+  .inst-d { font-size: 13px; color: rgba(255, 255, 255, .74); margin-top: 2px; line-height: 1.45; }
+  .inst-a { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .inst-go { height: 44px; padding: 0 18px; border-radius: var(--r-md); border: 0; background: #fff; color: var(--accent-deep); font-weight: 800; font-size: 14px; display: inline-flex; align-items: center; gap: 8px; transition: background .15s, transform .1s; }
+  .inst-go:hover { background: #e9eefc; }
+  .inst-go:active { transform: translateY(1px); }
+  .inst-no { height: 44px; padding: 0 12px; border: 0; border-radius: var(--r-md); background: none; color: rgba(255, 255, 255, .8); font-weight: 600; font-size: 13.5px; }
+  .inst-no:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+  .install :focus-visible { outline-color: rgba(255, 255, 255, .7); }
+  @media (max-width: 640px) {
+    .install { flex-wrap: wrap; padding: 14px; gap: 12px; }
+    .inst-tx { flex: 1 1 calc(100% - 62px); }
+    .inst-a { width: 100%; }
+    .inst-go { flex: 1; justify-content: center; }
+  }
+
   /* ---------- Toast dan dialog ---------- */
   .toast {
     position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 12px); z-index: 60;
@@ -258,7 +281,8 @@
     .privacy, .brand-s { display: none; }
     .shell { padding-top: 20px; }
     .head h1 { font-size: 24px; }
-    .bar #installBtn { height: 38px; padding: 0 14px 0 11px; gap: 7px; font-size: 13px; }
+    .bar #installBtn .lbl { display: none; }
+    .bar #installBtn { padding: 0 12px; }
   }
 </style>
 </head>
@@ -309,6 +333,18 @@
 
   <!-- Konten -->
   <main>
+    <section class="install" id="installCard" aria-label="Pasang aplikasi" hidden>
+      <div class="inst-ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M12 8v6"/><path d="M9.5 11.8l2.5 2.5 2.5-2.5"/></svg></div>
+      <div class="inst-tx">
+        <div class="inst-t">Pasang Prompt PWA Studio</div>
+        <div class="inst-d" id="instDesc">Buka langsung dari layar utama, tampil penuh tanpa bilah alamat.</div>
+      </div>
+      <div class="inst-a">
+        <button type="button" class="inst-go" id="instGo">Install Aplikasi</button>
+        <button type="button" class="inst-no" id="instNo">Nanti saja</button>
+      </div>
+    </section>
+
     <!-- DATA DAN KODE -->
     <div id="panel-data" role="tabpanel" aria-labelledby="tab-data">
 
@@ -330,7 +366,7 @@
 
       <section class="card">
         <h2 class="card-h">Kode website</h2>
-        <p class="card-p">Tambahkan file atau satu folder website.</p>
+        <p class="card-p">Tambahkan satu folder website, atau seret file langsung ke area di bawah.</p>
 
         <div class="drop" id="drop">
           <svg class="art" viewBox="0 0 64 64" aria-hidden="true">
@@ -340,18 +376,13 @@
             <path d="M32 44V33M27.5 37.2L32 32.7l4.5 4.5" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--accent)"/>
           </svg>
           <div class="drop-t">Seret file atau folder ke sini</div>
-          <div class="drop-s">HTML, CSS, JS, JSX, TS, Vue, PHP, JSON, dan sejenisnya</div>
+          <div class="drop-s">Seret ke area ini atau pilih satu folder website. HTML, CSS, JS, JSX, TS, Vue, PHP, JSON, dan sejenisnya</div>
           <div class="drop-a">
-            <button type="button" class="btn-line" id="pickFiles">
-              <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>
-              Pilih file
-            </button>
             <button type="button" class="btn-line" id="pickFolder">
               <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/></svg>
               Pilih folder
             </button>
           </div>
-          <input type="file" id="fileInput" multiple hidden>
           <input type="file" id="folderInput" webkitdirectory directory multiple hidden>
         </div>
 
@@ -664,7 +695,7 @@
       '1. manifest.json lengkap dengan ikon 192x192 dan 512x512 (termasuk maskable)',
       '2. service-worker.js dengan cache dasar dan halaman offline',
       '3. Tag PWA di <head> dan kode pendaftaran service worker',
-      '4. Tombol "Install Aplikasi" kustom kelas premium (beforeinstallprompt dan appinstalled), dibangun ulang dari nol sesuai bagian POSISI DAN TAMPILAN TOMBOL INSTALL di bawah',
+      '4. Tombol "Install Aplikasi" kustom (beforeinstallprompt dan appinstalled) yang mewah, rapi, dan tidak menghalangi apa pun, sesuai bagian TOMBOL INSTALL di bawah',
       '',
       'KETENTUAN',
       '- Tampilan profesional, rapi, dan responsif',
@@ -677,25 +708,10 @@
       'ATURAN ANTI BUG DAN ERROR (WAJIB, TIDAK BOLEH DILANGGAR)',
       '- Target mutlak: nol error, nol warning, nol bug, baik di kode maupun di tampilan',
       '- Jangan menebak. Jika ada informasi yang kurang atau tidak pasti, tanyakan dulu sebelum menulis kode',
-      '- Jangan mengubah, menghapus, atau merusak kode dan fitur website saya yang sudah berjalan. Ubah seminimal mungkin dan hanya yang diperlukan untuk PWA. Satu-satunya pengecualian: kode tombol install atau download lama (lihat bagian berikutnya)',
+      '- Jangan mengubah, menghapus, atau merusak kode dan fitur website saya yang sudah berjalan. Ubah seminimal mungkin dan hanya yang diperlukan untuk PWA',
       '- Tulis kode lengkap per file dari baris pertama sampai terakhir, tanpa potongan, tanpa "dan seterusnya", tanpa placeholder, tanpa TODO',
       '- Hanya gunakan API dan sintaks yang benar-benar ada dan stabil di Chrome terbaru. Dilarang mengarang fungsi, properti, atau opsi',
       '- Jangan menambah library, framework, atau CDN baru. Gunakan JavaScript, CSS, dan HTML murni',
-      '',
-      'POSISI DAN TAMPILAN TOMBOL INSTALL (WAJIB SANGAT PROFESIONAL, RAPI, DAN MEWAH)',
-      '- Langkah pertama: cari dan HAPUS TOTAL semua kode tombol install, tombol download, banner, popup, atau elemen pasang aplikasi yang sudah ada di website saya, mencakup HTML, CSS, dan JavaScript-nya, termasuk sisa id, class, dan event listener. Jangan tersisa duplikat. Setelah bersih, bangun satu komponen install baru dari nol',
-      '- Hanya boleh ada SATU komponen install di seluruh halaman. Tidak boleh ada tombol ganda, tidak boleh menimpa menu, logo, atau konten lain',
-      '- Posisi utama di layar lebar: tombol ada di header, rata kanan, sejajar vertikal dengan menu dan logo, dengan jarak kiri dan kanan yang sama rapi. Tinggi tombol 40px sampai 44px, tidak mengubah tinggi header',
-      '- Posisi di ponsel (maks 640px): kartu install melayang di bagian bawah layar, lebar penuh dengan margin 16px, tidak menutupi konten penting, ada tombol tutup, dan memakai env(safe-area-inset-bottom) agar aman di ponsel berponi. Bukan tombol kecil yang berdesakan di header',
-      '- Bentuk kartu atau tombol: sudut membulat konsisten (radius 12px sampai 16px), gradasi halus dari warna tema, border tipis 1px semi transparan, bayangan lembut berlapis, dan kilau tipis saat disorot. Kesan mewah dan bersih, bukan ramai',
-      '- Isi kartu install: ikon aplikasi di kiri, nama aplikasi sebagai judul, satu baris keterangan pendek, lalu tombol utama "Install Aplikasi" dan tombol sekunder "Nanti". Semua rata, sejajar, dan tidak ada teks terpotong',
-      '- Tipografi: pakai font website yang sudah ada, judul tebal 15px sampai 16px, keterangan 13px dengan warna lebih redup, label tombol tebal 14px, jarak antar elemen kelipatan 4px atau 8px',
-      '- Animasi masuk halus (muncul naik dengan fade, 250ms sampai 350ms), hormati prefers-reduced-motion, dan tidak menggeser konten lain (tanpa layout shift)',
-      '- Keadaan tombol lengkap dan rapi: normal, hover, fokus keyboard yang jelas, ditekan, dan nonaktif. Area sentuh minimal 44px',
-      '- Ikon hanya SVG inline. Dilarang emoji, emotikon, atau karakter simbol',
-      '- Dukung mode gelap dan terang jika website saya mendukungnya, dengan kontras teks minimal 4.5:1',
-      '- Komponen disembunyikan total saat aplikasi sudah terpasang, berjalan standalone, atau pengguna menekan "Nanti" (ingat pilihan itu dengan aman, tanpa error jika penyimpanan diblokir)',
-      '- Di iPhone dan Safari, tampilkan komponen yang sama dengan gaya yang sama, berisi petunjuk singkat tiga langkah: ketuk Bagikan, pilih Tambahkan ke Layar Utama, lalu ketuk Tambah',
       '',
       'CHECKLIST TEKNIS PWA',
       '- manifest.json berupa JSON valid (tanpa koma berlebih dan tanpa komentar), memuat name, short_name, start_url, scope, display standalone, background_color, theme_color, dan icons',
@@ -707,7 +723,8 @@
       '- Sediakan halaman offline yang rapi sebagai cadangan saat jaringan mati dan file belum ada di cache',
       '- Pendaftaran service worker dibungkus pengecekan "serviceWorker" in navigator dan penanganan error dengan catch',
       '- Scope dan path service worker harus benar, baik di domain utama maupun di subfolder',
-      '- Logika install: simpan event beforeinstallprompt, panggil preventDefault, tampilkan komponen hanya saat event tersedia, panggil prompt() saat tombol ditekan, sembunyikan setelah appinstalled atau saat sudah berjalan standalone',
+      '- Tombol install: simpan event beforeinstallprompt, panggil preventDefault, tampilkan tombol hanya saat event tersedia, sembunyikan setelah appinstalled atau saat sudah berjalan standalone',
+      '- Untuk iPhone dan Safari yang tidak punya beforeinstallprompt, tampilkan petunjuk manual berupa teks singkat, bukan error',
       '- Tangani semua kondisi tepi: tanpa dukungan service worker, offline, aplikasi sudah terinstal, install dibatalkan, dan versi baru tersedia',
       '',
       'TAMPILAN (WAJIB 100% RAPI)',
@@ -717,13 +734,25 @@
       '- Tombol dan area sentuh minimal 44px, teks mudah dibaca, kontras warna cukup',
       '- Wajib memakai ikon SVG inline untuk semua ikon dan ilustrasi, tajam di semua ukuran',
       '- Dilarang keras memakai emoji, emotikon, atau karakter simbol sebagai ikon, baik di tampilan, teks tombol, maupun komentar kode',
-      '- Tampilan website yang sudah ada tidak boleh berubah kecuali komponen install yang dibangun ulang sesuai bagian POSISI DAN TAMPILAN TOMBOL INSTALL',
+      '- Tampilan website yang sudah ada tidak boleh berubah kecuali untuk menambah tombol install',
+      '',
+      'TOMBOL INSTALL (WAJIB SANGAT PROFESIONAL, RAPI, DAN MEWAH)',
+      '- Tempatkan di satu lokasi yang tenang dan permanen: kartu install sebaris di dalam alur halaman, atau tombol ringkas di header. Pilih yang paling serasi dengan tata letak website saya',
+      '- Dilarang menghalangi apa pun: tidak boleh popup layar penuh, overlay, atau banner melayang yang menutupi konten, menu, tombol, kolom input, bilah bawah, maupun tombol lain milik website saya',
+      '- Jangan muncul paksa saat halaman dibuka. Tampil halus hanya saat event beforeinstallprompt tersedia, tanpa menggeser atau melompatkan tata letak',
+      '- Jika memakai posisi fixed, jaga z-index tetap di bawah dialog dan menu website, beri jarak aman dari tombol lain, dan hormati safe-area',
+      '- Desain mewah: ikon aplikasi, judul singkat, satu kalimat manfaat, tombol utama \"Install Aplikasi\" dan tombol sekunder \"Nanti saja\". Pakai warna tema, garis tipis, sudut serasi, bayangan lembut, tipografi bersih, dan spasi lega',
+      '- Tombol \"Nanti saja\" menyembunyikan kartu dan mengingat pilihan di localStorage (dibungkus try/catch) agar tidak mengganggu lagi',
+      '- Sembunyikan total saat aplikasi sudah terinstal atau berjalan standalone',
+      '- iPhone dan Safari: tampilkan petunjuk manual singkat di dalam kartu yang sama, bukan popup',
+      '- Animasi halus dan hemat, hormati prefers-reduced-motion. Area sentuh minimal 44px, fokus keyboard terlihat, label aksesibel',
+      '- Semua ikon memakai SVG inline, tanpa emoji',
       '',
       'PROSES WAJIB SEBELUM MENJAWAB',
       '1. Baca seluruh kode website saya dan catat semua file, path, dan fitur yang ada',
       '2. Tulis semua file yang diminta',
       '3. Periksa ulang satu per satu: sintaks, tanda kurung dan kutip, JSON valid, nama variabel, urutan pemuatan skrip, dan kecocokan semua path',
-      '4. Bayangkan menjalankannya di Chrome: apakah console bersih, apakah tab Application menampilkan Manifest dan Service Worker tanpa error, apakah tombol Install muncul di posisi yang benar, rapi, tidak menimpa elemen lain, dan tidak ada sisa kode install lama',
+      '4. Bayangkan menjalankannya di Chrome: apakah console bersih, apakah tab Application menampilkan Manifest dan Service Worker tanpa error, apakah tombol Install muncul',
       '5. Perbaiki semua temuan, lalu ulangi pemeriksaan sampai tidak ada masalah tersisa',
       '6. Baru kirim jawaban, lalu tulis daftar singkat hal yang sudah Anda periksa dan hal yang perlu saya uji sendiri',
       '',
@@ -749,7 +778,7 @@
   }
   function colorize(text) {
     return esc(text)
-      .replace(/^(PERAN|TUJUAN|DATA APLIKASI|YANG DIBUTUHKAN|KETENTUAN|ATURAN ANTI BUG DAN ERROR \(WAJIB, TIDAK BOLEH DILANGGAR\)|CHECKLIST TEKNIS PWA|TAMPILAN \(WAJIB 100% RAPI\)|PROSES WAJIB SEBELUM MENJAWAB|KODE WEBSITE SAYA)$/gm, '<span class="k">$1</span>')
+      .replace(/^(PERAN|TUJUAN|DATA APLIKASI|YANG DIBUTUHKAN|KETENTUAN|ATURAN ANTI BUG DAN ERROR \(WAJIB, TIDAK BOLEH DILANGGAR\)|CHECKLIST TEKNIS PWA|TAMPILAN \(WAJIB 100% RAPI\)|TOMBOL INSTALL \(WAJIB SANGAT PROFESIONAL, RAPI, DAN MEWAH\)|PROSES WAJIB SEBELUM MENJAWAB|KODE WEBSITE SAYA)$/gm, '<span class="k">$1</span>')
       .replace(/^\[(tempel kode di sini|\d+ file dilampirkan[^\n]*)\]$/gm, '<span class="p">[$1]</span>')
       .replace(/\[(Nama Aplikasi|Warna Tema)\]/g, '<span class="p">[$1]</span>');
   }
@@ -838,14 +867,12 @@
   $('appName').addEventListener('input', function () { renderPrompt(); save(); });
   $('themeName').addEventListener('input', function () { renderPrompt(); save(); });
 
-  $('pickFiles').addEventListener('click', function () { $('fileInput').click(); });
   $('pickFolder').addEventListener('click', function () { $('folderInput').click(); });
   function fromInput(input) {
     var list = Array.prototype.slice.call(input.files || []).map(function (f) { return { file: f, path: f.webkitRelativePath || f.name }; });
     input.value = '';
     ingest(list);
   }
-  $('fileInput').addEventListener('change', function () { fromInput(this); });
   $('folderInput').addEventListener('change', function () { fromInput(this); });
   $('clearAll').addEventListener('click', function () { files = []; skipped = 0; overLimit = 0; renderAll(); });
 
@@ -926,14 +953,20 @@
   var isStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
   var isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var installBtn = $('installBtn');
+  var card = $('installCard');
+  var KEY = 'pps:install-dismissed';
+  function dismissed() { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } }
+  function syncCard() { card.hidden = isStandalone || dismissed() || !(deferred || isIOS); }
+  if (isIOS) $('instDesc').textContent = 'Ketuk Bagikan di browser, lalu pilih Tambahkan ke Layar Utama.';
 
   window.addEventListener('beforeinstallprompt', function (e) {
     e.preventDefault();
     deferred = e;
     if (!isStandalone) installBtn.hidden = false;
+    syncCard();
   });
   window.addEventListener('appinstalled', function () {
-    deferred = null; installBtn.hidden = true;
+    deferred = null; installBtn.hidden = true; card.hidden = true;
     toast('Aplikasi berhasil dipasang');
   });
   if (isIOS && !isStandalone) installBtn.hidden = false;
@@ -941,12 +974,15 @@
   installBtn.addEventListener('click', function () {
     if (deferred) {
       deferred.prompt();
-      deferred.userChoice.then(function () { deferred = null; installBtn.hidden = true; });
+      deferred.userChoice.then(function () { deferred = null; installBtn.hidden = true; syncCard(); });
     } else if (isIOS) {
       var d = $('iosDlg');
       if (d.showModal) d.showModal(); else d.setAttribute('open', '');
     }
   });
+  $('instGo').addEventListener('click', function () { installBtn.click(); });
+  $('instNo').addEventListener('click', function () { try { localStorage.setItem(KEY, '1'); } catch (e) {} card.hidden = true; });
+  syncCard();
   $('iosClose').addEventListener('click', function () { var d = $('iosDlg'); if (d.close) d.close(); else d.removeAttribute('open'); });
 
   /* ---------- PWA: service worker ---------- */
