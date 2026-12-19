@@ -39,7 +39,6 @@
   function isInstalled() {
     if (runningAsApp()) return true;
     if (deferredPrompt) return false;
-    if (processing) return false;
     return relatedInstalled || readFlag();
   }
   function checkRelated() {
@@ -456,7 +455,7 @@
       Diproses di perangkat Anda
     </div>
     <div class="app-menu-wrap" id="appMenuWrap">
-      <button type="button" class="app-menu-trigger" id="appMenuTrigger" aria-label="Buka menu aplikasi" aria-haspopup="dialog" aria-expanded="false" aria-controls="appMenuPanel">
+      <button type="button" class="app-menu-trigger" id="appMenuTrigger" aria-label="Buka menu aplikasi" aria-haspopup="true" aria-expanded="false" aria-controls="appMenuPanel">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
       </button>
       <div class="app-menu-panel" id="appMenuPanel" role="dialog" aria-label="Menu aplikasi" hidden>
@@ -736,7 +735,7 @@
     'TAMPILAN (WAJIB 100% RAPI)',
     'MENU TIGA TITIK / PENGATURAN UNTUK INSTALL (WAJIB, SANGAT RAPI, PROFESIONAL, DAN MEWAH)',
     'ATURAN PERILAKU INSTALL DAN DETEKSI TERPASANG (WAJIB)',
-    'NOTIFIKASI PENGENALAN INSTALL (OPSIONAL DAN RINGKAS)',
+    'NOTIFIKASI TOAST PREMIUM (WAJIB, SANGAT RAPI, PROFESIONAL, DAN MEWAH)',
     'LARANGAN FITUR PERBARUI (WAJIB)',
     'STANDAR KUALITAS PROFESIONAL, KINERJA, DAN KERAPIAN (WAJIB)',
     'PROSES WAJIB SEBELUM MENJAWAB',
@@ -749,7 +748,7 @@
       'Anda adalah Senior Software Engineer, PWA Architect, dan Quality Assurance Engineer yang sangat teliti. Anda menguasai HTML, CSS, JavaScript modern, standar web, aksesibilitas, keamanan dasar, kompatibilitas browser, serta debugging. Anda bekerja sistematis, tidak asal menebak, dan selalu mengutamakan kestabilan, ketepatan, keterbacaan, serta pemeliharaan kode.',
       '',
       'TUJUAN',
-      'Ubah website saya menjadi PWA yang dapat diinstal melalui SATU tombol Install yang ditempatkan HANYA di menu Pengaturan atau menu tiga titik. Audit navigasi dan menu yang sudah ada terlebih dahulu. Jika sudah ada menu Pengaturan, masukkan Install ke dalamnya. Jika tidak ada Pengaturan tetapi sudah ada menu tiga titik, masukkan Install ke menu itu. Jika kedua menu itu belum ada, Anda WAJIB membuat satu tombol tiga titik (ikon SVG) di header yang membuka satu menu, lalu menempatkan Install di dalamnya. Tidak ada pilihan lokasi lain. Tampilan tombol tiga titik, menu, dan item Install harus sangat rapi, profesional, dan mewah. Jika aplikasi sudah terpasang di perangkat, Install tidak boleh bisa dipakai lagi dan harus berstatus Terpasang; jika belum terpasang, barulah Install aktif. Pengecekan status terpasang wajib dilakukan berlapis dan seteliti mungkin. Tidak ada fitur perbarui sama sekali.',
+      'Ubah website saya menjadi PWA yang dapat diinstal melalui SATU tombol Install yang ditempatkan HANYA di menu Pengaturan atau menu tiga titik. Audit navigasi dan menu yang sudah ada terlebih dahulu. Jika sudah ada menu Pengaturan, masukkan Install ke dalamnya. Jika tidak ada Pengaturan tetapi sudah ada menu tiga titik, masukkan Install ke menu itu. Jika kedua menu itu belum ada, Anda WAJIB membuat satu tombol tiga titik (ikon SVG) di header yang membuka satu menu, lalu menempatkan Install di dalamnya. Tidak ada pilihan lokasi lain. Tampilan tombol tiga titik, menu, dan item Install harus sangat rapi, profesional, dan mewah. Jika aplikasi sudah terpasang di perangkat, Install tidak boleh bisa dipakai lagi dan harus berstatus Terpasang; jika belum terpasang, barulah Install aktif. Pengecekan status terpasang wajib dilakukan berlapis dan seteliti mungkin. Tidak ada fitur perbarui sama sekali. Tambahkan juga notifikasi toast premium dengan hitung mundur 2 detik yang dapat ditutup dengan geser ke segala arah. Menu tidak boleh memuat label atau panduan Petunjuk: item Install hanya berstatus Install, Memasang, atau Terpasang.',
       '',
       'DATA APLIKASI',
       '- Nama aplikasi : ' + name,
@@ -759,8 +758,9 @@
       '1. manifest.json lengkap dengan ikon 192x192 dan 512x512 (termasuk maskable)',
       '2. service-worker.js dengan cache dasar dan halaman offline',
       '3. Tag PWA di <head> dan kode pendaftaran service worker',
-      '4. Sistem install PWA lengkap: satu tombol Install di dalam menu Pengaturan atau menu tiga titik (dibuat jika belum ada), deteksi status terpasang berlapis, status Terpasang yang menonaktifkan Install, serta petunjuk manual untuk browser yang tidak mendukung beforeinstallprompt',
+      '4. Sistem install PWA lengkap: satu tombol Install di dalam menu Pengaturan atau menu tiga titik (dibuat jika belum ada), deteksi status terpasang berlapis, status Terpasang yang menonaktifkan Install, serta notifikasi toast status untuk browser yang tidak mendukung beforeinstallprompt',
       '5. Menu tiga titik atau Pengaturan dengan tampilan sangat rapi, profesional, dan mewah; hapus semua akses Install lama/duplikat di tempat lain tanpa menghilangkan fungsinya',
+      '6. Komponen notifikasi toast premium dengan hitung mundur 2 detik, garis progres menyusut ke kiri, dan dapat ditutup dengan geser ke kiri, kanan, atas, atau bawah (lihat bagian NOTIFIKASI TOAST PREMIUM)',
       '',
       'KETENTUAN UMUM',
       '- Tampilan profesional, rapi, dan responsif',
@@ -806,7 +806,7 @@
       '- Scope dan path service worker harus benar, baik di domain utama maupun di subfolder',
       '- Pasang listener beforeinstallprompt SECARA SINKRON di skrip paling awal (jangan di dalam load, DOMContentLoaded, atau setTimeout), karena Chrome bisa menembakkan event itu sebelum halaman selesai dimuat. Simpan event di satu variabel dan panggil preventDefault agar Chrome tidak menampilkan mini-infobar bawaan',
       '- Event beforeinstallprompt hanya bisa dipakai satu kali. Setelah prompt() dipanggil, kosongkan variabelnya',
-      '- iPhone dan Safari tidak punya beforeinstallprompt: tampilkan panduan manual yang jelas di dalam menu Pengaturan/tiga titik, bukan error',
+      '- iPhone dan Safari tidak punya beforeinstallprompt: tampilkan toast status singkat (Ketuk Bagikan, lalu Tambah ke Layar Utama), bukan error dan bukan panduan panjang di menu',
       '- Tangani semua kondisi tepi: tanpa dukungan service worker, offline, aplikasi sudah terinstal, dan install dibatalkan',
       '',
       'TAMPILAN (WAJIB 100% RAPI)',
@@ -814,41 +814,45 @@
       '- Tidak ada elemen yang terpotong, saling menimpa, keluar layar, atau menimbulkan scroll horizontal',
       '- Gunakan meta viewport yang benar, unit responsif, dan dukungan safe-area untuk ponsel berponi',
       '- Area sentuh minimal 44px (tampilan tombol boleh kecil, perluas area sentuh dengan pseudo-element), teks mudah dibaca, kontras warna cukup',
-      '- Pertahankan tampilan website yang sudah ada. Satu-satunya tempat Install adalah menu Pengaturan atau menu tiga titik (lihat bagian MENU TIGA TITIK / PENGATURAN). Jangan menutupi konten, teks, tombol, atau kontrol lain.',
+      '- Pertahankan tampilan website yang sudah ada. Satu-satunya tempat Install adalah menu Pengaturan atau menu tiga titik (lihat bagian MENU TIGA TITIK / PENGATURAN). Jangan menutupi konten, teks, tombol, atau kontrol lain secara permanen; satu-satunya lapisan sementara yang diizinkan adalah toast 2 detik.',
       '',
       'MENU TIGA TITIK / PENGATURAN UNTUK INSTALL (WAJIB, SANGAT RAPI, PROFESIONAL, DAN MEWAH)',
       '- Audit DOM, header, sidebar, navigasi, menu Pengaturan, menu profil, dan menu tiga titik sebelum mengubah UI. Temukan komponen menu yang benar-benar sudah ada dan gunakan kembali komponen, state, gaya, dan event handler yang tersedia.',
       '- Install HANYA boleh berada di menu Pengaturan atau menu tiga titik. Ikuti urutan ini persis: (1) bila menu Pengaturan sudah ada, tempatkan Install di dalamnya; (2) bila Pengaturan tidak ada tetapi menu tiga titik sudah ada, tempatkan Install di menu itu; (3) bila keduanya sudah ada, pilih satu saja dan jangan mengisi keduanya; (4) bila keduanya TIDAK ada, WAJIB menambahkan satu tombol tiga titik (ikon SVG inline) di sisi kanan header yang membuka satu menu, lalu tempatkan Install di menu itu. Dilarang membiarkan website tanpa menu ini.',
-      '- Dilarang menempatkan Install sebagai tautan lepas di header, footer, banner, kartu, popup, modal otomatis, tombol melayang, bottom bar, atau lokasi lain di luar menu tersebut. Hasil akhir wajib memiliki tepat satu menu dan tepat satu tombol Install; dilarang membuat menu kedua, ikon tiga titik kedua, atau tombol Pengaturan kedua.',
+      '- Dilarang menempatkan Install sebagai tautan lepas di header, footer, banner, kartu, popup, modal otomatis, tombol melayang, bottom bar, atau lokasi lain di luar menu tersebut. Hasil akhir wajib memiliki tepat satu menu dan tepat satu tombol Install permanen (tombol aksi di dalam toast hanyalah pintasan sementara); dilarang membuat menu kedua, ikon tiga titik kedua, atau tombol Pengaturan kedua.',
       '- Tombol pemicu: ikon tiga titik SVG inline, area sentuh 44px, sudut membulat, garis tepi tipis, state hover, active, dan focus-visible yang halus, dengan aria-label, aria-haspopup, aria-expanded, dan aria-controls yang tepat.',
       '- Tampilan panel menu harus mewah dan konsisten: sudut membulat 16 sampai 20px, garis tepi tipis, bayangan berlapis yang lembut, latar serasi dengan warna tema (efek kaca halus dengan backdrop-filter boleh dipakai bila ada fallback warna solid), serta header panel berisi nama aplikasi dan keterangan singkat.',
-      '- Item Install ditampilkan sebagai satu baris menu yang elegan: kotak ikon SVG berukuran 40px dengan gradasi halus warna tema, judul tebal, deskripsi satu baris berwarna lembut, dan lencana status berbentuk pil (Siap, Petunjuk, Memasang, Terpasang). Gunakan pemisah halus, jarak lega berdasarkan skala 4/8px, tipografi konsisten, dan kontras yang cukup. Hindari warna mencolok, efek neon, berkilau, atau dekorasi berlebihan; kemewahan berasal dari proporsi, ruang kosong, dan detail yang presisi.',
+      '- Item Install ditampilkan sebagai satu baris menu yang elegan: kotak ikon SVG berukuran 40px dengan gradasi halus warna tema, judul tebal, deskripsi satu baris berwarna lembut, dan lencana status berbentuk pil (Install, Memasang, Terpasang). Gunakan pemisah halus, jarak lega berdasarkan skala 4/8px, tipografi konsisten, dan kontras yang cukup. Hindari warna mencolok, efek neon, berkilau, atau dekorasi berlebihan; kemewahan berasal dari proporsi, ruang kosong, dan detail yang presisi.',
       '- Animasi buka dan tutup menu singkat (160 sampai 200ms) memakai transform dan opacity saja, dengan transform-origin di sisi tombol, dan menghormati prefers-reduced-motion.',
       '- Kerapian posisi: panel rata kanan di bawah tombol, lebar maksimal sekitar 340px dan tidak melebihi lebar layar dikurangi margin, tidak terpotong viewport maupun ancestor overflow, z-index jelas, aman di layar 320px sampai desktop, dan mendukung safe-area.',
       '- Perilaku menu: dapat dibuka dan ditutup dengan mouse, sentuhan, dan keyboard; Escape menutup dan mengembalikan fokus ke tombol; klik di luar menu menutupnya; urutan fokus logis; hanya ada satu sumber state, satu pemicu, satu panel, dan satu alur penutupan tanpa listener ganda.',
-      '- Panduan instalasi manual tampil sebagai catatan kecil di dalam panel menu yang sama, bukan modal atau popup terpisah. Jangan menambah banner, toast promosi, dialog otomatis, atau elemen apa pun yang menutupi konten.',
+      '- Dilarang membuat label, lencana, tautan, catatan, atau panel bernama Petunjuk atau panduan manual di dalam menu. Panel menu hanya memuat header, item Install, dan item menu lain yang sudah ada. Deskripsi item Install berupa satu baris statis. Semua informasi status disampaikan melalui toast (lihat bagian NOTIFIKASI TOAST PREMIUM).',
       '- Jangan mengubah tinggi header, menggeser layout, atau mengubah hierarki navigasi tanpa alasan teknis yang kuat. Pertahankan seluruh item dan fungsi menu lain yang sudah berjalan. Hapus tombol, tautan, atau banner Install lama hanya setelah fungsinya dipindahkan ke menu ini dan terbukti berjalan, lalu rapikan CSS dan JavaScript yang tidak terpakai.',
       '',
       'ATURAN PERILAKU INSTALL DAN DETEKSI TERPASANG (WAJIB)',
       '- Buat satu fungsi isInstalled() sebagai satu-satunya sumber kebenaran status terpasang. Fungsi ini memeriksa secara berlapis: (a) matchMedia untuk display-mode standalone, fullscreen, minimal-ui, dan window-controls-overlay; (b) navigator.standalone untuk iOS; (c) document.referrer berawalan android-app://; (d) navigator.getInstalledRelatedApps() bila tersedia, dibungkus try/catch dan penanganan Promise, yang dapat mengenali aplikasi terpasang walau halaman dibuka di tab browser; (e) penanda localStorage (misalnya pwa-installed) yang ditulis saat event appinstalled atau saat userChoice accepted, dibungkus try/catch.',
       '- Event beforeinstallprompt yang berhasil menyala adalah bukti bahwa aplikasi BELUM terpasang: pada saat itu hapus penanda localStorage yang usang dan tampilkan Install sebagai aktif. Dengan begitu aplikasi yang sudah dihapus dari perangkat dapat dipasang lagi.',
       '- Jalankan ulang pengecekan saat halaman dimuat, pageshow, visibilitychange, appinstalled, perubahan display-mode, dan tepat sebelum prompt() dipanggil. Perbarui tampilan menu dari satu fungsi render yang sama.',
-      '- Jika isInstalled() bernilai benar: item Install wajib dinonaktifkan (atribut disabled dan aria-disabled), judul menjadi "Aplikasi sudah terpasang", lencana menjadi "Terpasang", dan prompt() maupun panduan manual tidak boleh dapat dipicu. Pengguna tidak boleh bisa menginstal lagi aplikasi yang sudah ada di perangkat.',
-      '- Jika isInstalled() bernilai salah: item Install aktif. Bila deferredPrompt tersedia, lencana "Siap" dan klik memanggil prompt() langsung dari klik pengguna; bila belum tersedia, lencana "Petunjuk" dan klik menampilkan panduan manual di dalam panel menu.',
+      '- Jika isInstalled() bernilai benar: item Install wajib dinonaktifkan (atribut disabled dan aria-disabled), judul menjadi "Aplikasi sudah terpasang", lencana menjadi "Terpasang", dan prompt() tidak boleh dapat dipicu. Pengguna tidak boleh bisa menginstal lagi aplikasi yang sudah ada di perangkat.',
+      '- Jika isInstalled() bernilai salah: item Install aktif dengan lencana Install. Bila deferredPrompt tersedia, klik memanggil prompt() langsung dari klik pengguna; bila belum tersedia, klik menampilkan toast status singkat tanpa panduan panjang. Item tidak pernah berstatus Petunjuk.',
       '- Gunakan satu listener beforeinstallprompt yang dipasang secara sinkron di skrip paling awal, dengan satu sumber state deferredPrompt untuk seluruh aplikasi dan preventDefault. Kosongkan referensi event sebelum menunggu userChoice, lalu tangani accepted dan dismissed secara aman. Saat accepted, tampilkan "Memasang" dan jangan menyebut berhasil sebelum event appinstalled atau mode standalone terkonfirmasi.',
-      '- iPhone/iPad Safari tidak memiliki beforeinstallprompt dan tidak memiliki API pengecekan terpasang selain mode standalone: tampilkan panduan singkat (ketuk Bagikan, lalu pilih Tambah ke Layar Utama) tanpa error, dan jelaskan keterbatasan deteksi ini secara jujur di ringkasan akhir.',
-      '- Jika prompt belum tersedia pada browser lain, tampilkan status informatif dan panduan yang sesuai, termasuk syarat HTTPS/localhost, manifest valid, dan service worker aktif, tanpa menjanjikan install bisa dilakukan saat itu juga.',
+      '- iPhone/iPad Safari tidak memiliki beforeinstallprompt dan tidak memiliki API pengecekan terpasang selain mode standalone: tampilkan toast singkat (ketuk Bagikan, lalu pilih Tambah ke Layar Utama) tanpa error, dan jelaskan keterbatasan deteksi ini secara jujur di ringkasan akhir.',
+      '- Jika prompt belum tersedia pada browser lain, tampilkan toast status satu baris (Install belum tersedia di browser ini) tanpa panduan panjang dan tanpa menjanjikan install bisa dilakukan saat itu juga.',
       '- Jangan mengklaim kepastian mutlak yang tidak disediakan browser. Laporkan lapisan pengecekan mana yang benar-benar aktif dan hasil uji yang benar-benar dijalankan.',
       '- Pastikan klik item Install tidak menutup menu sebelum aksi atau panduan diproses, dan hindari event bubbling yang memicu penutupan prematur.',
       '',
-      'NOTIFIKASI PENGENALAN INSTALL (OPSIONAL DAN RINGKAS)',
-      '- Notifikasi pengenalan Install dinonaktifkan secara default. Jangan membuat banner, toast, snackbar, modal, popup otomatis, atau kotak promosi. Jika benar-benar diperlukan, tampilkan satu petunjuk teks non-intrusif di dalam menu tersebut, tanpa tombol Install kedua.',
-      '- Install hanya berada di menu Pengaturan atau menu tiga titik. Jangan menambahkan lapisan UI sementara yang menutupi atau mengalihkan perhatian dari konten.',
-      '- Jangan membuat countdown, garis progres, swipe wajib, atau animasi kompleks yang tidak diperlukan. Prioritaskan perilaku sederhana, konsisten, mudah diuji, dan tidak mengganggu pengguna.',
-      '- Jangan munculkan notifikasi jika aplikasi sudah terpasang/berjalan standalone. Jangan mengklaim dukungan install pada browser yang tidak menyediakannya.',
+      'NOTIFIKASI TOAST PREMIUM (WAJIB, SANGAT RAPI, PROFESIONAL, DAN MEWAH)',
+      '- Buat satu komponen toast tunggal untuk seluruh aplikasi: satu fungsi showToast, satu elemen kontainer, satu timer, dan satu state. Toast baru menggantikan toast yang sedang tampil; jangan menumpuk beberapa toast dan jangan membuat implementasi toast kedua.',
+      '- Tampilan: kartu melayang membulat di bagian atas layar, rata tengah, lebar maksimal sekitar 420px dan tidak melebihi lebar layar dikurangi 24px, jarak dari atas env(safe-area-inset-top) ditambah 12px, sudut membulat 18 sampai 20px, garis tepi tipis, dan bayangan berlapis yang lembut. Isi dari kiri ke kanan: kotak ikon SVG 40 sampai 44px dengan gradasi halus warna tema, judul tebal satu baris (opsional satu baris keterangan kecil berwarna lembut di bawahnya), dan bila perlu satu tombol aksi berbentuk pil berwarna aksen tema. Teks panjang dipotong dengan ellipsis agar kartu tetap rapi pada layar 320px.',
+      '- Warna, ukuran, dan font WAJIB mengikuti website itu sendiri: audit CSS yang ada (variabel warna, latar permukaan kartu atau menu, warna teks, garis tepi, aksen, radius, dan font-family) lalu pakai kembali variabel yang sama. Jika variabel tidak ada, ambil nilai dari komponen yang sudah ada dan warna tema ' + color + '. Latar toast sama dengan permukaan menu atau kartu website (website gelap menghasilkan toast gelap, website terang menghasilkan toast terang), aksen memakai warna tema, dan teks tombol aksi memakai warna kontras yang sesuai. Dilarang memakai warna asing yang tidak ada di website.',
+      '- Hitung mundur tepat 2 detik (2000 ms). Di dasar kartu ada garis progres setebal 3px berwarna aksen tema yang menyusut ke kiri: transform-origin di sisi kiri, scaleX dari 1 ke 0, easing linear, hanya memakai transform (bukan width). Setelah 2 detik toast otomatis menghilang. Satu setTimeout 2000 ms menjadi sumber kebenaran penutupan, sedangkan animasi garis hanya visual; keduanya dimulai bersamaan dan dibersihkan pada setiap jalur keluar.',
+      '- Tutup dengan geser: toast dapat dihilangkan kapan saja, bahkan sebelum 2 detik selesai, dengan menggesernya ke kiri, kanan, atas, atau bawah. Gunakan Pointer Events (pointerdown, pointermove, pointerup, pointercancel) dengan setPointerCapture dan touch-action: none pada kartu. Kartu mengikuti jari lewat transform translate3d dengan opacity yang memudar sesuai jarak. Toast tertutup bila jarak geser pada sumbu dominan melebihi 48px atau kecepatan melebihi 0,5 px/ms; jika tidak, kartu kembali ke posisi semula dengan transisi 160ms. Saat ditutup, kartu meluncur keluar searah geseran (180 sampai 220ms) lalu disembunyikan sepenuhnya, dan timer serta listener dibersihkan. Sentuhan pada tombol aksi tidak boleh memulai geseran agar klik tetap berfungsi. Tombol Escape juga menutup toast.',
+      '- Pemicu (semuanya lewat showToast): (a) saat halaman dimuat, aplikasi belum terpasang, dan deferredPrompt tersedia, tampilkan satu toast ajakan berjudul Pasang aplikasi ini dengan tombol aksi Install, maksimal sekali per sesi (sessionStorage dalam try/catch); (b) setelah Install diklik: Memasang aplikasi saat prompt dibuka, Instalasi dibatalkan bila userChoice dismissed, dan Aplikasi berhasil terpasang saat event appinstalled; (c) Aplikasi sudah terpasang bila status terpasang; (d) bila prompt belum tersedia: Install belum tersedia di browser ini, dengan keterangan satu baris (iPhone dan iPad Safari: Ketuk Bagikan, lalu Tambah ke Layar Utama). Tombol aksi di toast hanyalah pintasan sementara yang memanggil fungsi install yang sama dengan item di menu, bukan tombol Install kedua yang permanen.',
+      '- Jangan tampilkan toast ajakan jika aplikasi sudah terpasang atau berjalan standalone, dan jangan mengklaim dukungan install pada browser yang tidak menyediakannya. Jangan membuat banner, modal, atau popup lain di luar komponen toast ini.',
+      '- Aksesibilitas dan kerapian: role status dengan aria-live polite (role alert untuk pesan gagal), z-index di atas header dan menu, pointer-events aktif hanya pada kartu, tidak menggeser layout, dan tidak menutupi konten secara permanen. Hormati prefers-reduced-motion dengan menghilangkan gerak masuk dan keluar, tetapi tetap pertahankan timer 2 detik dan fungsi geser. Semua ikon SVG inline, tanpa emoji.',
       '',
       'LARANGAN FITUR PERBARUI (WAJIB)',
-      '- Dilarang membuat notifikasi, banner, tombol, atau teks \"Perbarui\", \"Versi baru tersedia\", atau sejenisnya. Yang ada hanya notifikasi Install',
+      '- Dilarang membuat notifikasi, banner, tombol, atau teks \"Perbarui\", \"Versi baru tersedia\", atau sejenisnya. Satu-satunya notifikasi yang ada adalah toast status Install dari komponen toast premium',
       '- Dilarang membuat kode deteksi pembaruan: updatefound, registration.waiting, postMessage SKIP_WAITING, atau reload pada controllerchange',
       '- Dilarang memuat ulang halaman secara otomatis dan dilarang menghapus data pengguna',
       '',
@@ -874,7 +878,7 @@
       '1. Baca seluruh kode website saya dan catat semua file, path, fitur, dan semua elemen Install yang ada',
       '2. Tempatkan satu tindakan Install di menu Pengaturan atau menu tiga titik sesuai urutan aturan; jika keduanya belum ada, buat satu tombol tiga titik di header beserta menunya. Terapkan tampilan yang sangat rapi, profesional, dan mewah, lalu bersihkan seluruh akses Install duplikat tanpa menghapus fungsi instalasi',
       '3. Periksa ulang satu per satu: sintaks, tanda kurung dan kutip, JSON valid, nama variabel, urutan pemuatan skrip, kecocokan semua path, dan tidak ada sisa kode tombol lama',
-      '4. Verifikasi alur: menu dapat dibuka/ditutup dengan mouse, sentuhan, Escape, dan klik di luar; Install bekerja pada browser yang mendukung prompt dan menampilkan panduan manual pada Safari/iOS dan browser lain yang belum mendukung. Verifikasi status terpasang: saat aplikasi berjalan dari ikon terpasang, saat dibuka di tab browser dengan aplikasi sudah terpasang, dan saat belum terpasang; Install harus nonaktif pada dua kondisi pertama dan aktif pada kondisi terakhir. Pastikan tidak ada tombol Install duplikat.',
+      '4. Verifikasi alur: menu dapat dibuka/ditutup dengan mouse, sentuhan, Escape, dan klik di luar; Install bekerja pada browser yang mendukung prompt dan menampilkan toast status singkat pada Safari/iOS dan browser lain yang belum mendukung. Verifikasi status terpasang: saat aplikasi berjalan dari ikon terpasang, saat dibuka di tab browser dengan aplikasi sudah terpasang, dan saat belum terpasang; Install harus nonaktif pada dua kondisi pertama dan aktif pada kondisi terakhir. Pastikan tidak ada tombol Install duplikat. Verifikasi toast: muncul di bagian atas, garis progres menyusut ke kiri selama 2 detik lalu toast hilang otomatis, dapat ditutup dengan geser ke kiri, kanan, atas, dan bawah sebelum 2 detik, tidak menumpuk saat dipicu berulang, warnanya serasi dengan website, dan menu tidak memuat label Petunjuk.',
       '5. Perbaiki semua temuan, lalu ulangi pemeriksaan sampai seluruh pemeriksaan yang dapat dilakukan lulus. Jangan mengklaim pengujian browser/perangkat telah dilakukan jika memang tidak dijalankan',
       '6. Lakukan audit akhir: konsistensi nama file dan path, validitas JSON, urutan pemuatan skrip, event listener, timer, cleanup, aksesibilitas, responsive layout, keamanan input, dan regresi fitur lama',
       '7. Jika lingkungan memungkinkan, jalankan pemeriksaan sintaks, validasi HTML/JSON, dan uji fungsional pada Chrome. Catat hasil aktual, termasuk yang belum dapat diuji',
@@ -1035,8 +1039,8 @@
         installButton.setAttribute('aria-disabled', 'true');
       } else {
         installLabel.textContent = 'Install aplikasi';
-        installDetail.textContent = api.canPrompt() ? 'Pasang aplikasi langsung ke perangkat' : 'Lihat cara memasang aplikasi di perangkat';
-        installState.textContent = api.canPrompt() ? 'SIAP' : 'PETUNJUK';
+        installDetail.textContent = 'Pasang aplikasi langsung ke perangkat';
+        installState.textContent = 'INSTALL';
         installState.classList.toggle('ready', api.canPrompt());
         installButton.disabled = false;
         installButton.removeAttribute('aria-disabled');
@@ -1055,8 +1059,7 @@
       var api = window.PWAInstall;
       if (api.isInstalled()) { refreshInstallRow(); return; }
       if (api.isIOS) {
-        note.textContent = 'Untuk memasang di iPhone atau iPad: buka menu Bagikan pada Safari, lalu pilih “Tambahkan ke Layar Utama”.';
-        note.hidden = false;
+        toast('Ketuk Bagikan, lalu Tambah ke Layar Utama');
         return;
       }
       if (api.canPrompt()) {
@@ -1069,12 +1072,11 @@
             refreshInstallRow();
           } else {
             installDetail.textContent = 'Browser belum dapat memulai pemasangan. Coba menu browser.';
-            installState.textContent = 'PETUNJUK';
+            installState.textContent = 'INSTALL';
           }
         });
       } else {
-        note.textContent = 'Opsi pemasangan belum diberikan oleh browser. Pastikan situs dibuka melalui HTTPS dan memenuhi persyaratan PWA. Pada browser yang mendukungnya, buka menu browser lalu pilih “Install app” atau “Tambahkan ke layar utama”.';
-        note.hidden = false;
+        toast('Install belum tersedia di browser ini');
       }
     });
     window.addEventListener('pwa-install-state', refreshInstallRow);
