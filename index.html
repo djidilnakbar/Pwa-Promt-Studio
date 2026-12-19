@@ -23,313 +23,40 @@
 (function () {
   'use strict';
   var deferredPrompt = null;
-  var notice = null;
-  var installAction = null;
-  var progressFill = null;
-  var state = 'hidden';
-  var pageReady = false;
-  var timerId = null;
-  var deadline = 0;
-  var progressAnimation = null;
-  var entryAnimation = null;
-  var exitAnimation = null;
-  var countdownStarted = false;
-  var pointerStart = null;
-  var dragFrame = 0;
-  var dragX = 0;
-  var dragY = 0;
-  var reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   var standalone = !!((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true);
-  var isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  var closedForever = false;
-
+  window.PWAInstall = {
+    isIOS: /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
+    isStandalone: function () { return standalone; },
+    canPrompt: function () { return !!deferredPrompt; },
+    install: function () {
+      if (standalone) return Promise.resolve('installed');
+      if (!deferredPrompt) return Promise.resolve('manual');
+      var promptEvent = deferredPrompt;
+      deferredPrompt = null;
+      try {
+        var result = promptEvent.prompt();
+        return Promise.resolve(result).then(function () { return promptEvent.userChoice; }).then(function (choice) {
+          return choice && choice.outcome === 'accepted' ? 'accepted' : 'dismissed';
+        });
+      } catch (error) { return Promise.resolve('unavailable'); }
+    }
+  };
   window.addEventListener('beforeinstallprompt', function (event) {
     event.preventDefault();
     deferredPrompt = event;
-    if (pageReady) showNotice();
-  }, { once: false });
-
+    window.dispatchEvent(new CustomEvent('pwa-install-state'));
+  });
   window.addEventListener('appinstalled', function () {
     deferredPrompt = null;
-    closeNotification('appinstalled');
+    standalone = true;
+    window.dispatchEvent(new CustomEvent('pwa-install-state'));
   });
-
-  function createNotice() {
-    if (notice || !document.body) return;
-    notice = document.createElement('div');
-    notice.className = 'pwa-install-notice';
-    notice.setAttribute('role', 'status');
-    notice.setAttribute('aria-live', 'polite');
-    notice.setAttribute('aria-atomic', 'true');
-    notice.hidden = true;
-
-    var iconWrap = document.createElement('span');
-    iconWrap.className = 'pwa-install-icon';
-    iconWrap.setAttribute('aria-hidden', 'true');
-    iconWrap.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 20h14"></path></svg>';
-
-    var message = document.createElement('span');
-    message.className = 'pwa-install-message';
-    var action = null;
-    if (isIOS) {
-      message.textContent = 'Bagikan, lalu Tambah ke Layar Utama';
-    } else {
-      message.textContent = 'Pasang aplikasi ini';
-      action = document.createElement('button');
-      action.type = 'button';
-      action.className = 'pwa-install-action';
-      action.textContent = 'Install';
-      action.addEventListener('click', installFromNotice);
-    }
-
-    var track = document.createElement('span');
-    track.className = 'pwa-progress-track';
-    track.setAttribute('aria-hidden', 'true');
-    progressFill = document.createElement('span');
-    progressFill.className = 'pwa-progress-fill';
-    track.appendChild(progressFill);
-
-    notice.appendChild(iconWrap);
-    notice.appendChild(message);
-    if (action) notice.appendChild(action);
-    notice.appendChild(track);
-    document.body.appendChild(notice);
-    installAction = action;
-
-    notice.addEventListener('pointerdown', onPointerDown);
-    notice.addEventListener('pointermove', onPointerMove);
-    notice.addEventListener('pointerup', onPointerUp);
-    notice.addEventListener('pointercancel', onPointerCancel);
-    notice.addEventListener('lostpointercapture', onPointerCancel);
+  if (window.matchMedia) {
+    var displayQuery = window.matchMedia('(display-mode: standalone)');
+    var updateDisplay = function () { standalone = displayQuery.matches || navigator.standalone === true; window.dispatchEvent(new CustomEvent('pwa-install-state')); };
+    if (displayQuery.addEventListener) displayQuery.addEventListener('change', updateDisplay);
+    else if (displayQuery.addListener) displayQuery.addListener(updateDisplay);
   }
-
-  function showNotice() {
-    if (closedForever || state !== 'hidden' || standalone || (!deferredPrompt && !isIOS)) return;
-    createNotice();
-    if (!notice || !progressFill) return;
-    state = 'entering';
-    notice.hidden = false;
-    notice.classList.add('is-active');
-    notice.style.transition = 'none';
-    notice.style.transform = 'translate(-50%, -120%) scale(.98)';
-    notice.style.opacity = '0';
-    progressFill.style.transform = 'scaleX(1)';
-
-    if (reducedMotion) {
-      notice.style.transition = 'opacity 100ms linear';
-      requestAnimationFrame(function () {
-        if (state !== 'entering') return;
-        notice.style.transform = 'translate(-50%, 0) scale(1)';
-        notice.style.opacity = '1';
-        window.setTimeout(function () { if (state === 'entering') enterFinished(); }, 100);
-      });
-      return;
-    }
-
-    requestAnimationFrame(function () {
-      if (state !== 'entering') return;
-      try {
-        entryAnimation = notice.animate([
-          { transform: 'translate(-50%, -120%) scale(.98)', opacity: 0 },
-          { transform: 'translate(-50%, 0) scale(1)', opacity: 1 }
-        ], { duration: 480, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'forwards' });
-        entryAnimation.finished.then(function () {
-          if (state === 'entering') {
-            notice.style.transform = 'translate(-50%, 0) scale(1)';
-            notice.style.opacity = '1';
-            enterFinished();
-          }
-        }).catch(function () {});
-      } catch (error) {
-        notice.style.transition = 'transform 480ms cubic-bezier(.22, 1, .36, 1), opacity 480ms cubic-bezier(.22, 1, .36, 1)';
-        requestAnimationFrame(function () {
-          if (state !== 'entering') return;
-          notice.style.transform = 'translate(-50%, 0) scale(1)';
-          notice.style.opacity = '1';
-          window.setTimeout(function () { if (state === 'entering') enterFinished(); }, 480);
-        });
-      }
-    });
-  }
-
-  function enterFinished() {
-    if (state !== 'entering') return;
-    state = 'visible';
-    startCountdown();
-  }
-
-  function startCountdown() {
-    if (countdownStarted || state !== 'visible' || !progressFill) return;
-    countdownStarted = true;
-    deadline = performance.now() + 2000;
-    progressFill.style.transform = 'scaleX(1)';
-    try {
-      if (typeof progressFill.animate === 'function') {
-        progressAnimation = progressFill.animate([
-          { transform: 'scaleX(1)' },
-          { transform: 'scaleX(0)' }
-        ], { duration: 2000, easing: 'linear', fill: 'forwards' });
-      } else {
-        progressFill.style.transition = 'transform 2000ms linear';
-        requestAnimationFrame(function () {
-          if (state === 'visible') progressFill.style.transform = 'scaleX(0)';
-        });
-      }
-    } catch (error) {
-      progressFill.style.transition = 'transform 2000ms linear';
-      requestAnimationFrame(function () {
-        if (state === 'visible') progressFill.style.transform = 'scaleX(0)';
-      });
-    }
-    scheduleDeadline();
-  }
-
-  function scheduleDeadline() {
-    if (state !== 'visible') return;
-    var remaining = deadline - performance.now();
-    if (remaining <= 0) {
-      closeNotification('timeout');
-      return;
-    }
-    timerId = window.setTimeout(function () {
-      timerId = null;
-      if (state !== 'visible') return;
-      if (performance.now() >= deadline) closeNotification('timeout');
-      else scheduleDeadline();
-    }, remaining);
-  }
-
-  function closeNotification(reason, direction) {
-    if (state === 'closed' || state === 'closing') return;
-    state = 'closing';
-    closedForever = true;
-    if (timerId !== null) { clearTimeout(timerId); timerId = null; }
-    if (progressAnimation) { try { progressAnimation.cancel(); } catch (error) {} progressAnimation = null; }
-    if (entryAnimation) { try { entryAnimation.cancel(); } catch (error) {} entryAnimation = null; }
-    if (dragFrame) { cancelAnimationFrame(dragFrame); dragFrame = 0; }
-    pointerStart = null;
-    if (notice) {
-      notice.style.pointerEvents = 'none';
-      notice.removeEventListener('pointerdown', onPointerDown);
-      notice.removeEventListener('pointermove', onPointerMove);
-      notice.removeEventListener('pointerup', onPointerUp);
-      notice.removeEventListener('pointercancel', onPointerCancel);
-      notice.removeEventListener('lostpointercapture', onPointerCancel);
-    }
-
-    if (!notice || reason === 'timeout' || reason === 'appinstalled' || reason === 'install' || reducedMotion) {
-      state = 'closed';
-      if (notice) {
-        notice.hidden = true;
-        notice.classList.remove('is-active');
-        notice.setAttribute('aria-hidden', 'true');
-      }
-      return;
-    }
-
-    var x = direction && direction.x || 0;
-    var y = direction && direction.y || -80;
-    if (!x && !y) y = -80;
-    var endTransform = 'translate(calc(-50% + ' + x + 'px), ' + y + 'px) scale(.98)';
-    var currentOpacity = Number.parseFloat(notice.style.opacity);
-    if (!Number.isFinite(currentOpacity)) currentOpacity = 1;
-    try {
-      exitAnimation = notice.animate([
-        { transform: notice.style.transform || 'translate(-50%, 0) scale(1)', opacity: currentOpacity },
-        { transform: endTransform, opacity: 0 }
-      ], { duration: 300, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards' });
-      exitAnimation.finished.then(function () {
-        state = 'closed';
-        notice.hidden = true;
-        notice.classList.remove('is-active');
-        notice.setAttribute('aria-hidden', 'true');
-        exitAnimation = null;
-      }).catch(function () {
-        state = 'closed';
-        notice.hidden = true;
-      });
-    } catch (error) {
-      state = 'closed';
-      notice.hidden = true;
-    }
-  }
-
-  function installFromNotice() {
-    if (state !== 'visible' || !deferredPrompt) return;
-    var promptEvent = deferredPrompt;
-    deferredPrompt = null;
-    closeNotification('install');
-    try {
-      var promptResult = promptEvent.prompt();
-      Promise.resolve(promptResult).then(function () {
-        return promptEvent.userChoice;
-      }).catch(function () {});
-    } catch (error) {
-      /* Kartu tetap ditutup; pengguna dapat mencoba lagi pada kunjungan berikutnya. */
-    }
-  }
-
-  function onPointerDown(event) {
-    if (state !== 'visible' || event.target === installAction || (installAction && installAction.contains(event.target))) return;
-    if (event.button !== undefined && event.button !== 0) return;
-    pointerStart = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
-    dragX = 0; dragY = 0;
-    try { notice.setPointerCapture(event.pointerId); } catch (error) {}
-  }
-
-  function onPointerMove(event) {
-    if (!pointerStart || event.pointerId !== pointerStart.id || state !== 'visible') return;
-    dragX = event.clientX - pointerStart.x;
-    dragY = event.clientY - pointerStart.y;
-    if (Math.max(Math.abs(dragX), Math.abs(dragY)) > 3) pointerStart.moved = true;
-    if (!pointerStart.moved) return;
-    if (dragFrame) cancelAnimationFrame(dragFrame);
-    dragFrame = requestAnimationFrame(function () {
-      dragFrame = 0;
-      if (state !== 'visible' || !notice) return;
-      var distance = Math.hypot(dragX, dragY);
-      var fade = Math.max(.45, 1 - distance / 260);
-      notice.style.transition = 'none';
-      notice.style.transform = 'translate(calc(-50% + ' + dragX + 'px), ' + dragY + 'px) scale(1)';
-      notice.style.opacity = String(fade);
-    });
-  }
-
-  function onPointerUp(event) {
-    if (!pointerStart || event.pointerId !== pointerStart.id) return;
-    var start = pointerStart;
-    pointerStart = null;
-    if (state !== 'visible' || !start.moved) return;
-    var threshold = Math.min(60, Math.max(1, Math.min(notice.offsetWidth, notice.offsetHeight) * .25));
-    var absX = Math.abs(dragX), absY = Math.abs(dragY);
-    if (Math.max(absX, absY) >= threshold) {
-      var direction = absX > absY ? { x: dragX < 0 ? -Math.max(120, innerWidth) : Math.max(120, innerWidth), y: 0 } :
-        { x: 0, y: dragY < 0 ? -Math.max(120, innerHeight) : Math.max(120, innerHeight) };
-      closeNotification('swipe', direction);
-    } else {
-      notice.style.transition = 'transform 380ms cubic-bezier(.22, 1, .36, 1), opacity 380ms cubic-bezier(.22, 1, .36, 1)';
-      notice.style.transform = 'translate(-50%, 0) scale(1)';
-      notice.style.opacity = '1';
-      dragX = 0; dragY = 0;
-    }
-  }
-
-  function onPointerCancel(event) {
-    if (!pointerStart || (event && event.pointerId !== undefined && event.pointerId !== pointerStart.id)) return;
-    pointerStart = null;
-    if (state === 'visible' && notice) {
-      notice.style.transition = 'transform 380ms cubic-bezier(.22, 1, .36, 1), opacity 380ms cubic-bezier(.22, 1, .36, 1)';
-      notice.style.transform = 'translate(-50%, 0) scale(1)';
-      notice.style.opacity = '1';
-    }
-  }
-
-  window.addEventListener('load', function () {
-    window.setTimeout(function () {
-      pageReady = true;
-      showNotice();
-    }, 1000);
-  }, { once: true });
 })();
 </script>
 
@@ -598,85 +325,52 @@
     .actions { margin-top: 18px; }
   }
 
-  /* ---------- Notifikasi install PWA tunggal ---------- */
-  .pwa-install-notice {
-    position: fixed;
-    top: calc(env(safe-area-inset-top, 0px) + 8px);
-    left: 50%;
-    z-index: 55;
-    width: min(440px, calc(100vw - 24px));
-    height: 52px;
-    padding: 0 10px 0 12px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    color: var(--ink);
-    background: color-mix(in srgb, var(--surface) 92%, var(--accent) 8%);
-    border: 1px solid var(--line);
-    border-radius: 16px;
-    box-shadow: 0 6px 20px rgba(12, 20, 36, .12);
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-    transform: translate(-50%, -120%) scale(.98);
-    transform-origin: center top;
-    touch-action: none;
-    will-change: transform, opacity;
-    overflow: hidden;
+
+
+  /* Pusat menu aplikasi: satu pintu masuk untuk instalasi dan opsi utama. */
+  .app-menu-wrap { position: relative; flex: 0 0 auto; }
+  .app-menu-trigger {
+    width: 44px; height: 44px; display: grid; place-items: center;
+    border: 1px solid var(--line); border-radius: 13px; color: var(--ink-2);
+    background: var(--surface); cursor: pointer; transition: background .16s ease, border-color .16s ease, transform .16s ease;
   }
-  @supports not (background: color-mix(in srgb, white, black)) {
-    .pwa-install-notice { background: var(--surface); }
+  .app-menu-trigger:hover { background: var(--sunken); border-color: var(--line-2); }
+  .app-menu-trigger:active { transform: scale(.97); }
+  .app-menu-trigger:focus-visible, .app-menu-item:focus-visible { outline: 3px solid var(--accent-ring); outline-offset: 2px; }
+  .app-menu-trigger svg { width: 21px; height: 21px; fill: currentColor; }
+  .app-menu-panel {
+    position: absolute; z-index: 80; top: calc(100% + 10px); right: 0;
+    width: min(326px, calc(100vw - 28px)); padding: 10px;
+    border: 1px solid var(--line); border-radius: 18px; background: var(--surface);
+    box-shadow: 0 18px 48px rgba(12,20,36,.17); transform-origin: top right;
   }
-  .pwa-install-notice.is-active { visibility: visible; pointer-events: auto; }
-  .pwa-install-icon {
-    width: 32px; height: 32px; flex: 0 0 32px; border-radius: 10px;
-    display: grid; place-items: center; color: var(--accent); background: var(--accent-soft);
+  .app-menu-panel[hidden] { display: none !important; }
+  .app-menu-head { padding: 9px 10px 11px; }
+  .app-menu-title { margin: 0; color: var(--ink); font-size: 14px; font-weight: 800; }
+  .app-menu-subtitle { margin: 3px 0 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
+  .app-menu-divider { height: 1px; margin: 5px 2px 8px; background: var(--line); }
+  .app-menu-item {
+    width: 100%; min-height: 58px; padding: 9px 10px; display: flex; align-items: center; gap: 11px;
+    border: 0; border-radius: 12px; color: var(--ink); background: transparent; text-align: left; cursor: pointer;
   }
-  .pwa-install-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .pwa-install-message {
-    flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap;
-    text-overflow: ellipsis; font-size: 14px; line-height: 1.2; font-weight: 700;
+  .app-menu-item:hover { background: var(--sunken); }
+  .app-menu-item:disabled { cursor: default; opacity: .72; }
+  .app-menu-icon { width: 36px; height: 36px; flex: 0 0 36px; display: grid; place-items: center; border-radius: 11px; color: var(--accent); background: var(--accent-soft); }
+  .app-menu-icon svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .app-menu-copy { min-width: 0; flex: 1; }
+  .app-menu-label { display: block; font-size: 13px; font-weight: 750; line-height: 1.35; }
+  .app-menu-detail { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; line-height: 1.4; }
+  .app-menu-state { flex: 0 0 auto; color: var(--muted); font-size: 10px; font-weight: 750; }
+  .app-menu-state.ready { color: #16834b; }
+  .app-menu-note { margin: 8px 8px 4px; padding: 10px 11px; border-radius: 11px; color: var(--ink-2); background: var(--sunken); font-size: 11px; line-height: 1.5; }
+  @media (max-width: 520px) {
+    .bar-in { gap: 10px; }
+    .brand { min-width: 0; }
+    .brand-s { max-width: 210px; }
+    .privacy { display: none; }
+    .app-menu-panel { right: -2px; }
   }
-  .pwa-install-action {
-    position: relative; flex: 0 0 auto; height: 34px; min-width: 62px;
-    padding: 0 14px; border: 0; border-radius: 10px; background: var(--accent);
-    color: var(--on-accent); font-size: 13px; font-weight: 700;
-    display: inline-flex; align-items: center; justify-content: center;
-    transition: transform 120ms ease, filter 120ms ease;
-  }
-  .pwa-install-action::after { content: ""; position: absolute; inset: -5px -4px; }
-  .pwa-install-action:active { transform: scale(.97); }
-  .pwa-install-action:focus-visible { outline: 3px solid var(--accent-ring); outline-offset: 2px; }
-  .pwa-progress-track {
-    position: absolute;
-    z-index: 4;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    display: block;
-    width: 100%;
-    height: 2px;
-    min-height: 2px;
-    background: var(--line);
-    pointer-events: none;
-    overflow: hidden;
-  }
-  .pwa-progress-fill {
-    display: block;
-    width: 100%;
-    height: 2px;
-    min-height: 2px;
-    background: var(--accent);
-    opacity: 1;
-    transform: scaleX(1);
-    transform-origin: left center;
-    will-change: transform;
-  }
-  .pwa-install-notice[hidden] { display: none !important; }
-  @media (prefers-reduced-motion: reduce) {
-    .pwa-install-notice { transition: opacity 100ms linear !important; }
-    .pwa-install-action { transition: none; }
-  }
+  @media (prefers-reduced-motion: reduce) { .app-menu-trigger { transition: none; } }
 
 </style>
 </head>
@@ -699,6 +393,21 @@
     <div class="privacy">
       <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
       Diproses di perangkat Anda
+    </div>
+    <div class="app-menu-wrap" id="appMenuWrap">
+      <button type="button" class="app-menu-trigger" id="appMenuTrigger" aria-label="Buka menu aplikasi" aria-haspopup="true" aria-expanded="false" aria-controls="appMenuPanel">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+      </button>
+      <div class="app-menu-panel" id="appMenuPanel" role="dialog" aria-label="Menu aplikasi" hidden>
+        <div class="app-menu-head"><p class="app-menu-title">Menu aplikasi</p><p class="app-menu-subtitle">Akses instalasi dan informasi aplikasi di satu tempat.</p></div>
+        <div class="app-menu-divider"></div>
+        <button type="button" class="app-menu-item" id="appInstallAction">
+          <span class="app-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v11"/><path d="m7 10 5 5 5-5"/><path d="M5 19h14"/></svg></span>
+          <span class="app-menu-copy"><span class="app-menu-label" id="appInstallLabel">Install aplikasi</span><span class="app-menu-detail" id="appInstallDetail">Tambahkan aplikasi ke perangkat Anda</span></span>
+          <span class="app-menu-state" id="appInstallState">INSTALL</span>
+        </button>
+        <div class="app-menu-note" id="appInstallNote" hidden></div>
+      </div>
     </div>
   </div>
 </header>
@@ -964,12 +673,9 @@
     'ATURAN ANTI BUG DAN ERROR (WAJIB, TIDAK BOLEH DILANGGAR)',
     'CHECKLIST TEKNIS PWA',
     'TAMPILAN (WAJIB 100% RAPI)',
-    'NOTIFIKASI INSTALL: UKURAN DAN BENTUK',
-    'NOTIFIKASI INSTALL: POSISI',
-    'NOTIFIKASI INSTALL: WARNA',
-    'NOTIFIKASI INSTALL: KEMUNCULAN DAN PERILAKU',
-    'AUDIT KHUSUS GARIS COUNTDOWN (WAJIB DIBUKTIKAN)',
-    'PENEMPATAN TOMBOL INSTALL PERMANEN (WAJIB)',
+    'PUSAT AKSES INSTALL YANG KONSISTEN (WAJIB)',
+    'ATURAN PERILAKU INSTALL (WAJIB)',
+    'NOTIFIKASI PENGENALAN INSTALL (OPSIONAL DAN RINGKAS)',
     'LARANGAN FITUR PERBARUI (WAJIB)',
     'PROSES WAJIB SEBELUM MENJAWAB',
     'KODE WEBSITE SAYA'
@@ -981,7 +687,7 @@
       'Anda adalah Senior Software Engineer, PWA Architect, dan Quality Assurance Engineer yang sangat teliti. Anda menguasai HTML, CSS, JavaScript modern, standar web, aksesibilitas, keamanan dasar, kompatibilitas browser, serta debugging. Anda bekerja sistematis, tidak asal menebak, dan selalu mengutamakan kestabilan, ketepatan, keterbacaan, serta pemeliharaan kode.',
       '',
       'TUJUAN',
-      'Ubah website saya menjadi PWA yang dapat diinstal secara permanen melalui tombol Install yang selalu tersedia di setiap halaman/bagian Pengaturan aplikasi, serta notifikasi install otomatis yang hanya muncul satu kali per pengguna. Tidak ada fitur perbarui sama sekali.',
+      'Ubah website saya menjadi PWA yang dapat diinstal melalui satu pusat akses instalasi yang paling sesuai dengan struktur dan desain website yang sudah ada. Jika tersedia menu Pengaturan, menu tiga titik, menu profil/aplikasi, atau area navigasi yang lazim, tempatkan akses Install di sana. Jika tidak ada, buat satu menu ringkas yang profesional dan mudah ditemukan, dengan pemicu yang sesuai konteks (misalnya ikon tiga titik atau tombol Pengaturan). Satukan tindakan Install dan petunjuk instalasi dalam satu tempat. Jangan memaksakan ikon tiga titik jika tidak cocok dengan desain. Jangan menyebarkan tombol Install ke banyak halaman atau lokasi. Tidak ada fitur perbarui sama sekali.',
       '',
       'DATA APLIKASI',
       '- Nama aplikasi : ' + name,
@@ -991,8 +697,8 @@
       '1. manifest.json lengkap dengan ikon 192x192 dan 512x512 (termasuk maskable)',
       '2. service-worker.js dengan cache dasar dan halaman offline',
       '3. Tag PWA di <head> dan kode pendaftaran service worker',
-      '4. Sistem install PWA lengkap: tombol Install permanen yang konsisten tersedia di setiap halaman/bagian Pengaturan, notifikasi pengenalan install otomatis yang hanya tampil satu kali, serta petunjuk manual untuk browser yang tidak mendukung beforeinstallprompt',
-      '5. Audit dan rapikan seluruh tombol Install agar hanya menggunakan satu komponen/tampilan tombol permanen yang konsisten pada setiap bagian Pengaturan; jangan menghapus akses install permanen',
+      '4. Sistem install PWA lengkap: satu pusat akses instalasi yang dipilih berdasarkan pola navigasi website, status instalasi, serta petunjuk manual untuk browser yang tidak mendukung beforeinstallprompt',
+      '5. Audit dan rapikan semua akses Install agar hanya ada satu pintu masuk utama di lokasi yang paling mudah ditemukan dan paling sesuai dengan desain; hapus duplikasi tanpa menghilangkan fungsinya',
       '',
       'KETENTUAN UMUM',
       '- Tampilan profesional, rapi, dan responsif',
@@ -1037,7 +743,7 @@
       '- Scope dan path service worker harus benar, baik di domain utama maupun di subfolder',
       '- Pasang listener beforeinstallprompt SECARA SINKRON di skrip paling awal (jangan di dalam load, DOMContentLoaded, atau setTimeout), karena Chrome bisa menembakkan event itu sebelum halaman selesai dimuat. Simpan event di satu variabel dan panggil preventDefault agar Chrome tidak menampilkan mini-infobar bawaan',
       '- Event beforeinstallprompt hanya bisa dipakai satu kali. Setelah prompt() dipanggil, kosongkan variabelnya',
-      '- iPhone dan Safari tidak punya beforeinstallprompt: tampilkan petunjuk manual berupa teks singkat di dalam notifikasi yang sama, bukan error',
+      '- iPhone dan Safari tidak punya beforeinstallprompt: tampilkan panduan manual yang jelas di panel/menu Pengaturan, bukan error',
       '- Tangani semua kondisi tepi: tanpa dukungan service worker, offline, aplikasi sudah terinstal, dan install dibatalkan',
       '',
       'TAMPILAN (WAJIB 100% RAPI)',
@@ -1045,107 +751,31 @@
       '- Tidak ada elemen yang terpotong, saling menimpa, keluar layar, atau menimbulkan scroll horizontal',
       '- Gunakan meta viewport yang benar, unit responsif, dan dukungan safe-area untuk ponsel berponi',
       '- Area sentuh minimal 44px (tampilan tombol boleh kecil, perluas area sentuh dengan pseudo-element), teks mudah dibaca, kontras warna cukup',
-      '- Pertahankan tampilan website yang sudah ada. Tambahkan akses install permanen secara rapi pada setiap halaman/bagian Pengaturan tanpa menutupi konten, teks, tombol, atau kontrol lain.',
+      '- Pertahankan tampilan website yang sudah ada. Tempatkan satu akses Install utama di lokasi navigasi yang paling natural dan mudah ditemukan (menu Pengaturan, menu opsi/tiga titik, menu aplikasi, atau lokasi setara yang sudah ada). Jika tidak ada pola menu yang cocok, buat satu menu akses ringkas yang menyatu dengan header. Jangan menutupi konten, teks, tombol, atau kontrol lain.',
       '',
-      'PENEMPATAN TOMBOL INSTALL PERMANEN (WAJIB)',
-      '- Sediakan tombol Install permanen yang selalu terlihat dan dapat diakses pada SETIAP halaman/tab/bagian Pengaturan aplikasi. Jika Pengaturan memiliki beberapa subbagian, tombol harus tersedia pada masing-masing subbagian dengan desain konsisten.',
-      '- Tempatkan tombol pada kelompok tindakan Pengaturan aplikasi/perangkat, bukan sebagai overlay, bukan menutupi teks, form, navigasi, atau tombol lain. Gunakan lebar responsif, jarak yang rapi, dan warna aksen yang sesuai tema.',
-      '- Tombol permanen tidak boleh menghilang ketika notifikasi otomatis ditutup, sudah pernah muncul, pengguna menolak notifikasi, atau beforeinstallprompt belum tersedia. Tombol tetap terlihat; saat API prompt tidak tersedia, tampilkan petunjuk instalasi manual sesuai browser/perangkat.',
-      '- Ketika deferredPrompt tersedia, klik tombol memanggil prompt() langsung dari interaksi pengguna, lalu kosongkan deferredPrompt sebelum menunggu userChoice. Jika prompt tidak tersedia, jangan membuat tombol mati: tampilkan petunjuk sesuai platform/browser.',
-      '- Pada iPhone/iPad Safari, tombol tetap tampil dan membuka petunjuk singkat: tekan Bagikan lalu Tambah ke Layar Utama. Pada browser yang belum memenuhi syarat instalasi, jelaskan bahwa install belum tersedia dan sarankan HTTPS/localhost serta manifest dan service worker valid.',
-      '- Setelah appinstalled atau aplikasi terdeteksi dalam mode standalone, ubah status tombol menjadi Terpasang dan nonaktifkan aksi install secara aksesibel. Jangan menyebut instalasi berhasil sebelum browser mengonfirmasi.',
-      '- Pastikan tombol dapat diklik di HP, tidak tertutup elemen lain, memiliki type=button, label aksesibel, fokus keyboard, dan target sentuh minimal 44px.',
+      'PUSAT AKSES INSTALL YANG KONSISTEN (WAJIB)',
+      '- Tentukan lokasi berdasarkan struktur navigasi dan bahasa visual website yang sudah ada. Prioritas: gunakan menu Pengaturan yang sudah tersedia; jika tidak ada, gunakan menu opsi/tiga titik atau menu aplikasi yang lazim; jika pola tersebut tidak cocok, pilih satu lokasi navigasi lain yang jelas dan konsisten. Jangan memaksakan ikon atau pola yang terasa asing pada produk.',
+      '- Sediakan satu pemicu yang mudah dikenali, memiliki label/aria-label yang jelas, target sentuh minimal 44x44px, indikator fokus keyboard, serta state aria-expanded yang sinkron jika membuka popover.',
+      '- Tampilan pusat akses harus ringkas, profesional, proporsional, konsisten dengan desain asli, dan berisi satu baris tindakan Install dengan ikon, deskripsi singkat, serta status yang jelas. Kelompokkan opsi lain hanya bila memang relevan; jangan menambah menu kosong atau fitur yang tidak dibutuhkan.',
+      '- Menu/popover harus berada di atas konten dengan z-index tepat, tidak terpotong overflow ancestor, tidak menggeser layout, dan menyesuaikan viewport kecil. Dukung sentuhan, keyboard, Escape, klik di luar, serta pengembalian fokus ke pemicu.',
+      '- Jika website sudah memiliki halaman atau menu Pengaturan, manfaatkan pusat yang sama; jangan membuat menu Pengaturan kedua atau beberapa pintu masuk yang menduplikasi tindakan Install.',
       '',
-      'NOTIFIKASI INSTALL: UKURAN DAN BENTUK',
-      '- Satu kartu notifikasi yang memanjang ke samping dan pendek, seperti notifikasi info bawaan Chrome di ponsel: sudut membulat, satu baris isi, ikon di kiri, teks di tengah, aksi di kanan. Dilarang kartu tinggi, popup layar penuh, dan overlay gelap',
-      '- Lebar: ponsel = lebar layar dikurangi 24px (jarak 12px kiri dan kanan), rata tengah. Tablet dan desktop = 440px, rata tengah. Tanpa scroll horizontal, termasuk di lebar 320px',
-      '- Tinggi: 52px (batas keras 48px sampai 56px) di semua ukuran layar. Padding kiri 12px dan kanan 10px, radius 16px. Dilarang baris kedua',
-      '- Isi satu baris, urut dari kiri: wadah ikon 32px (radius 10px) berisi ikon SVG unduh 18px, teks \"Pasang aplikasi ini\" semi-tebal yang WAJIB terlihat utuh dan terbaca jelas, lalu satu tombol \"Install\" di kanan. Khusus teks ini, dilarang memakai ellipsis, line-clamp, pemotongan, atau menyembunyikan bagian teks. Atur ukuran font secara responsif (sekitar 12–14px) dan gunakan ruang fleksibel yang tersedia agar seluruh tulisan muat dalam satu baris, termasuk pada layar 320px. Jangan mengubah teks, ikon, tombol, tinggi notifikasi, posisi, warna, maupun elemen lain. Tanpa judul dan deskripsi terpisah, tanpa tombol tutup',
-      '- Tombol \"Install\" HANYA ada di dalam notifikasi ini dan tidak ada di tempat lain: tinggi 34px, padding horizontal 14px, teks 13px semi-tebal, radius 10px, efek tekan halus (scale .97), fokus keyboard terlihat. Area sentuh minimal 44px lewat pseudo-element transparan tanpa menambah tinggi notifikasi',
-      '- Bayangan lembut dan tipis (contoh 0 6px 20px dengan alpha rendah) serta garis tepi 1px halus. Tambahkan garis progres 2px di dasar notifikasi yang menyusut dari penuh ke kosong selama masa tampil, tanpa menambah tinggi notifikasi',
-      '- iPhone dan Safari: notifikasi yang sama berisi satu baris petunjuk pendek (misalnya \"Bagikan, lalu Tambah ke Layar Utama\") dengan ikon SVG, tanpa tombol aksi dan tanpa popup',
+      'ATURAN PERILAKU INSTALL (WAJIB)',
+      '- Sediakan tepat satu tindakan Install utama di pusat akses yang dipilih. Tindakan tersebut tetap dapat ditemukan meskipun browser belum mengirim beforeinstallprompt atau petunjuk sementara ditutup.',
+      '- Gunakan satu listener beforeinstallprompt dan satu sumber state deferredPrompt untuk seluruh aplikasi. Jangan membuat listener, state, atau alur prompt duplikat.',
+      '- Jika deferredPrompt tersedia, panggil prompt() langsung dari klik pengguna pada baris Install, kosongkan referensi event sebelum menunggu userChoice, lalu tangani accepted/dismissed secara aman.',
+      '- Jika perangkat adalah iPhone/iPad Safari, pilih tindakan Install membuka petunjuk singkat: ketuk Bagikan, lalu pilih Tambah ke Layar Utama. Gunakan instruksi sesuai versi browser bila dapat dideteksi; jangan menampilkan error karena API tidak tersedia.',
+      '- Jika prompt belum tersedia pada browser lain, tampilkan status informatif dan panduan yang sesuai. Jelaskan syarat HTTPS/localhost, manifest valid, dan service worker aktif tanpa membuat tombol mati atau menjanjikan install bisa dilakukan saat itu juga.',
+      '- Setelah appinstalled atau aplikasi terdeteksi berjalan dalam mode standalone, ubah baris menjadi status "Terpasang" dengan ikon/status nonaktif yang aksesibel. Jangan menyebut instalasi berhasil sebelum browser mengonfirmasi.',
+      '- Pastikan klik baris Install tidak menutup menu sebelum aksi atau panduan diproses. Hindari event bubbling yang memicu penutupan sebelum handler selesai.',
+      '- Hapus tombol/banner Install lama yang duplikat dari header, judul halaman, footer, floating action, atau area lain. Pertahankan satu akses utama di pusat akses pilihan dan rapikan CSS/JavaScript yang menjadi tidak terpakai.',
+      '- Pusat akses yang dipilih adalah satu-satunya lokasi utama untuk tindakan Install. Jangan membuat ikon atau menu duplikat yang membuka tujuan sama.',
       '',
-      'NOTIFIKASI INSTALL: POSISI',
-      '- Di BAGIAN ATAS layar, tepat di bawah bilah alamat Chrome, rata tengah. Dilarang di bawah layar. Gunakan position fixed, top: calc(env(safe-area-inset-top, 0px) + 8px), left: 50%, transform: translateX(-50%), dengan jarak kelipatan 4px',
-      '- Muncul turun halus dari atas disertai fade, lalu hilang naik halus ke atas',
-      '- z-index di atas header dan konten biasa tetapi di bawah dialog dan menu. Bila ada elemen tetap lain di atas halaman, notifikasi boleh menimpanya sementara selama masa tampil',
-      '- Kemunculan tidak boleh menggeser atau melompatkan tata letak halaman, dan tidak boleh mengubah tinggi atau margin elemen lain',
-      '',
-      'NOTIFIKASI INSTALL: WARNA',
-      '- Dilarang memakai warna gelap atau warna baru yang asing. Baca dulu CSS website saya dan pakai warna yang sudah ada: warna permukaan (kartu), teks utama, aksen atau tema, dan garis tepi. Gunakan lewat var() bila variabelnya ada, bila tidak ada salin kode warna yang sama persis',
-      '- Latar: warna permukaan website dicampur sangat tipis dengan warna aksen (sekitar 6 sampai 10 persen, pakai color-mix dengan cadangan warna solid). Website terang menghasilkan notifikasi terang, website gelap menghasilkan notifikasi gelap. Teks memakai warna teks utama dengan kontras minimal 4.5:1',
-      '- Wadah ikon: latar aksen versi lembut dengan ikon berwarna aksen. Tombol: latar warna aksen dengan teks berwarna kontras. Garis progres: warna aksen. Garis tepi: warna garis website',
-      '- Bila website tidak punya warna aksen, pakai warna tema dari DATA APLIKASI di atas',
-      '',
-      'NOTIFIKASI INSTALL: KEMUNCULAN DAN PERILAKU',
-      '- Notifikasi pengenalan install WAJIB muncul otomatis hanya pada kemunculan pertama yang memenuhi syarat per pengguna/perangkat, tanpa perlu klik. Setelah notifikasi benar-benar tampil, simpan penanda persisten agar tidak muncul lagi pada reload atau kunjungan berikutnya. Ini tidak boleh memengaruhi ketersediaan tombol Install permanen di Pengaturan.',
-      '- Waktu muncul: 1 detik setelah halaman selesai dimuat. Bila event beforeinstallprompt baru tiba setelah itu, tampilkan langsung begitu event diterima. Bila event tiba lebih awal, tunggu sampai 1 detik itu terpenuhi. Jangan sampai notifikasi terlewat hanya karena urutan waktu',
-      '- DILARANG menekan kemunculan lewat localStorage, sessionStorage, cookie, atau penanda \"sudah pernah tampil\" dalam bentuk apa pun. Status hanya hidup di memori halaman, sehingga di kunjungan berikutnya notifikasi muncul lagi',
-      '- Tampil paling banyak satu kali per muat halaman. Jangan membuat notifikasi ganda',
-      '- ATURAN WAKTU WAJIB DAN TIDAK BOLEH SALAH DITAFSIRKAN: setelah notifikasi selesai animasi masuk dan sudah terlihat penuh, mulai hitung mundur 2000ms. Jika pengguna TIDAK melakukan swipe, notifikasi HARUS OTOMATIS tertutup saat 2000ms berakhir. Jangan pernah membiarkannya tetap tampil setelah 2 detik',
-      '- SWIPE ADALAH CARA MENUTUP LEBIH AWAL, BUKAN PENGGANTI AUTO-DISMISS: selama jendela 2 detik tersebut, pengguna boleh langsung menggeser notifikasi ke atas, bawah, kiri, atau kanan. Jika swipe valid dilakukan sebelum 2 detik habis, tutup saat itu juga tanpa menunggu timer. Jika tidak ada swipe, timer tetap wajib menutupnya sendiri tepat waktu',
-      '- Arah masuk tidak boleh dari bawah atau samping: posisi awal selalu di atas layar/viewport dan animasi bergerak turun ke posisi tampil. Gunakan opacity + translateY; pastikan tidak ada flash pada posisi akhir sebelum animasi dimulai',
-      '- Animasi masuk harus selesai dengan lancar sebelum memulai hitung mundur 2000ms; jangan menghitung waktu ketika elemen masih bergerak masuk',
-      '- ARAH COUNTDOWN WAJIB KE KIRI (TIDAK BOLEH TERBALIK): pada awal countdown, fill memenuhi track dari ujung kiri sampai ujung kanan (100%). Selama 2000ms, batas/ujung KANAN fill harus bergerak terus ke arah KIRI sampai mencapai pangkal kiri (0%), sedangkan sisi/pangkal KIRI harus tetap diam di tempat. Artinya bagian yang hilang adalah dari sisi kanan terlebih dahulu; jangan membuat fill menyusut dari kiri ke kanan, jangan menggeser seluruh garis ke kiri, dan jangan membalik arah. Implementasi wajib memakai transform: scaleX(1) ke scaleX(0) dengan transform-origin: left center. Jangan gunakan transform-origin: right center, scaleX(-1), animasi width, atau perubahan layout berulang.',
-      '- Jalankan animasi garis secara eksplisit dari JavaScript menggunakan Web Animations API: progressFill.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration: 2000, easing: "linear", fill: "forwards" }). Simpan objek Animation agar dapat dibatalkan ketika notifikasi ditutup lebih awal. Jangan mengandalkan CSS animationend sebagai pemicu timer',
-      '- Mulai animasi garis dan setTimeout auto-dismiss dari satu fungsi startCountdown() yang hanya boleh berjalan satu kali setelah animasi masuk selesai. Pastikan elemen progressFill sudah terpasang di DOM dan memiliki transform awal scaleX(1) sebelum memanggil animate(); gunakan requestAnimationFrame bila perlu agar browser sempat merender keadaan awal',
-      '- TIMER SATU KALI, BUKAN HITUNG ULANG: buat state machine sederhana dengan status hidden, entering, visible, closing, closed. Transisi visible hanya boleh terjadi sekali per kemunculan. startCountdown() wajib idempotent: jika sudah pernah dimulai, sedang berjalan, atau status bukan visible, langsung return. Dilarang memanggil startCountdown dari render, update state, resize, scroll, pointer event, focus, visibilitychange, atau callback animasi progres',
-      '- Gunakan satu deadline absolut berbasis performance.now() + 2000 sebagai sumber waktu. Simpan deadline dan satu timerId saja. Jangan membuat setInterval, recursive setTimeout, atau timer kedua yang mengulang countdown. Callback timer menghitung sisa waktu dari deadline; jika masih ada karena callback berjalan sedikit lebih awal, jadwalkan hanya sisa waktunya. Jika sisa <= 0, tutup notifikasi dan jangan pernah memulai hitung mundur baru',
-      '- Saat deadline tercapai, panggil closeNotification("timeout") tepat satu kali dan sembunyikan/hapus notifikasi pada callback itu juga. Jangan menunggu animationend, transitionend, promise animasi, interaksi, atau event lain. Pada akhir 2000ms notifikasi wajib sudah hilang, bukan kembali ke posisi awal dan bukan mengulang hitung mundur',
-      '- Timer dan animasi progres harus dimulai dari satu timestamp yang sama setelah animasi masuk selesai. Timer adalah pengendali utama; animasi hanya visual. Jangan menghubungkan penyelesaian animasi dengan pemanggilan startCountdown atau membuat onfinish mengulang animasi',
-      '- Untuk progres, gunakan satu objek Animation yang disimpan. Atur fill ke forwards dan transform-origin: left center. Jangan membuat animation baru pada setiap render. Bila Web Animations API gagal, gunakan satu CSS transition fallback yang dipicu satu kali; fallback tidak boleh mengubah timer atau deadline',
-      '- Jika prefers-reduced-motion aktif, lewati animasi masuk/keluar dekoratif tetapi countdown tetap berlangsung satu kali selama 2000ms dan notifikasi tetap hilang pada deadline',
-      '- Tutup harus idempotent: closeNotification(reason) langsung mengubah status ke closed terlebih dahulu, clearTimeout(timerId), membatalkan progressAnimation, menonaktifkan pointer events, lalu menyembunyikan elemen. Panggilan close berikutnya tidak boleh menjalankan animasi, timer, atau callback lagi',
-      '- Notifikasi pengenalan install hanya boleh muncul satu kali per pengguna/perangkat. Simpan penanda persisten di localStorage hanya setelah notifikasi benar-benar terlihat; jangan munculkan ulang pada reload atau kunjungan berikutnya. Tombol Install permanen di setiap bagian Pengaturan tidak boleh disembunyikan, dinonaktifkan, atau dihapus oleh aturan satu kali ini.',
-      '- Klik Install: tutup kartu satu kali saat aksi install dimulai, panggil prompt() hanya jika deferredPrompt masih tersedia, kosongkan referensinya sebelum menunggu userChoice, dan tangani hasil/rejection tanpa membuka ulang kartu. appinstalled juga memanggil closeNotification secara aman tanpa membuat toast yang tidak diminta',
-      '- Jangan menambahkan jeda setelah countdown selesai. Animasi keluar singkat hanya boleh digunakan untuk swipe atau penutupan manual sebelum deadline. Untuk timeout 2000ms, elemen harus langsung disembunyikan pada saat deadline',
-      '- Ketika swipe atau tombol Install menutup notifikasi sebelum waktunya, segera clearTimeout(timerId), panggil progressAnimation.cancel() bila tersedia, dan lanjutkan animasi keluar. Jangan biarkan garis hitung mundur tetap bergerak setelah notifikasi ditutup',
-      '- Jangan pernah menyembunyikan garis progres dengan opacity 0, lebar 0, display:none, overflow yang salah, atau warna yang sama dengan latar selama masa tampil. Pastikan track dan fill memiliki tinggi minimal 2px, z-index yang benar, warna kontras, posisi absolute di dasar notifikasi, serta border-radius dan overflow clipping yang rapi',
-      '- Hindari bug garis tidak bergerak akibat selector salah atau elemen belum dibuat: gunakan referensi langsung ke elemen progressFill saat notifikasi dibuat, periksa keberadaan elemen sebelum animasi, dan log error hanya untuk debugging tanpa menghentikan auto-dismiss',
-      '- Implementasikan auto-dismiss dengan setTimeout 2000ms yang dimulai setelah animasi masuk selesai. Jangan bergantung hanya pada animationend, CSS animation, progress bar, pointer event, atau interaksi pengguna untuk menjalankan penutupan otomatis. Progress bar hanya indikator visual, bukan satu-satunya mekanisme penutup',
-      '- Pastikan timer auto-dismiss tetap berjalan saat pointer diam, pengguna menyentuh notifikasi, hover, fokus, atau tidak melakukan apa pun. Jangan pause, reset, restart, atau memperpanjang timer karena aktivitas apa pun',
-      '- WAJIB mendukung swipe-to-dismiss ke EMPAT ARAH: atas, bawah, kiri, dan kanan. Swipe valid harus langsung memicu penutupan lebih awal sebelum batas 2 detik, bukan menunggu waktu habis',
-      '- Implementasikan gesture dengan Pointer Events (pointerdown, pointermove, pointerup, pointercancel) agar mendukung layar sentuh, stylus, dan mouse. Catat posisi awal, hitung perpindahan X/Y, lalu tentukan arah dominan secara konsisten',
-      '- Jika jarak geser mencapai ambang yang wajar (sekitar 60px atau 25% dimensi notifikasi, gunakan nilai yang lebih kecil), animasikan notifikasi keluar mengikuti arah geser lalu sembunyikan. Jika belum mencapai ambang, kembalikan notifikasi ke posisi semula dengan transisi halus',
-      '- Saat pointer bergerak, notifikasi mengikuti jari/kursor secara natural dan sedikit memudar sesuai jarak. Jangan sampai gesture menggeser halaman atau memicu klik tombol Install secara tidak sengaja',
-      '- Batasi touch-action: none hanya pada permukaan notifikasi agar scrolling halaman di luar notifikasi tetap normal. Abaikan gesture yang dimulai dari tombol Install supaya fungsi tombol tetap berjalan',
-      '- Semua jalur penutupan (auto timer 2000ms, swipe empat arah sebelum timer selesai, appinstalled, dan klik Install) harus memakai satu fungsi dismiss terpusat yang idempotent. Fungsi ini harus langsung menandai notifikasi sebagai sedang ditutup, menghentikan timer/progress, menjalankan animasi keluar, lalu menerapkan hidden atau display:none setelah animasi selesai. Panggilan berikutnya tidak boleh menghidupkan notifikasi kembali atau menjalankan animasi ganda',
-      '- Setelah penutupan otomatis maupun swipe, pastikan elemen benar-benar hilang dari layar dan tidak hanya transparan, bergeser sedikit, tertutup pointer-events, atau masih menyisakan ruang. Bersihkan timeout, animation listener, dan pointer listener dengan aman',
-      '- UJI ARAH COUNTDOWN KE KIRI WAJIB: pangkal kiri harus tetap pada koordinat yang sama; ujung kanan bergerak mendekat ke kiri. Pada 0ms fill penuh; sekitar 1000ms fill tersisa sekitar 50% dengan sisi kiri tetap; pada 2000ms fill 0%. Pastikan bukan animasi yang membuat ujung kiri bergerak ke kanan. Swipe sebelum 2000ms harus menghentikan fill saat itu juga. Ulangi setelah reload.',
-      '- Jangan menyatakan implementasi berhasil hanya karena timer bekerja: verifikasi secara visual bahwa garis benar-benar menyusut dari penuh ke kosong, dan secara fungsional notifikasi tetap tertutup otomatis tepat waktu walaupun animasi garis gagal',
-      '- UJI WAJIB DUA SKENARIO TERPISAH: (A) biarkan notifikasi tanpa disentuh dan pastikan hilang sendiri setelah 2 detik; (B) geser ke salah satu dari empat arah sebelum 2 detik dan pastikan langsung hilang sebelum timer selesai. Ulangi keempat arah dan pastikan tidak ada skenario notifikasi tertinggal',
-      '- ANIMASI MASUK WAJIB DARI ATAS KE BAWAH: notifikasi mulai di luar area tampilan pada posisi translateY(-120%) dengan opacity 0 dan sedikit scale(0.98), lalu turun ke posisi final dengan opacity 1 dan scale(1). Gunakan transform + opacity saja agar GPU-friendly; jangan gunakan perubahan top/height/margin yang memicu layout berulang',
-      '- Gerakan masuk harus terasa sangat halus, premium, dan natural: durasi sekitar 420–520ms dengan easing cubic-bezier(0.22, 1, 0.36, 1) atau spring-like easing CSS yang tidak memantul berlebihan. Tambahkan sedikit overshoot yang nyaris tidak terlihat hanya jika tetap elegan; jangan membuat notifikasi bergetar atau bouncing berlebihan',
-      '- ANIMASI KELUAR harus lembut dan konsisten: opacity turun ke 0, scale sedikit mengecil (misalnya 0.98), dan translate mengikuti arah swipe. Untuk auto-dismiss, gerakkan notifikasi ke atas dengan fade-out yang halus. Durasi sekitar 260–340ms dengan easing cubic-bezier(0.4, 0, 1, 1)',
-      '- SAAT SWIPE, notifikasi wajib mengikuti jari/kursor secara langsung selama pointermove, tanpa jeda atau animasi tertinggal. Apabila dilepas sebelum ambang, kembalikan ke posisi awal dengan transisi spring-like yang lembut (sekitar 320–420ms, cubic-bezier(0.22, 1, 0.36, 1)). Apabila ambang tercapai, lanjutkan keluar ke arah geseran dengan fade yang halus',
-      '- Hindari animasi patah-patah: gunakan requestAnimationFrame bila diperlukan untuk pembaruan drag, transform/opacity, will-change hanya selama animasi/drag, dan hindari membaca layout berulang di setiap pointermove. Jangan menumpuk CSS transition dengan pembaruan posisi drag yang menyebabkan lag',
-      '- Hormati prefers-reduced-motion: sediakan transisi singkat/minimal bagi pengguna yang mengaktifkan pengurangan gerakan, tanpa mengubah fungsi auto-dismiss 2 detik maupun kemampuan swipe',
-      '- Setelah animasi keluar selesai, sembunyikan dari pembaca layar dan fokus keyboard (atribut hidden atau inert) dan lepaskan dari tata letak',
-      '- Bila pengguna menekan tombol Install: panggil prompt() dari event yang tersimpan, tunggu userChoice, langsung sembunyikan notifikasi, lalu kosongkan event. Bila pengguna membatalkan, jangan memunculkan tombol atau notifikasi pengganti. Notifikasi baru muncul lagi di kunjungan berikutnya saat Chrome mengirim event baru',
-      '- Bila terjadi appinstalled, langsung sembunyikan notifikasi dan hentikan semua animasi',
-      '- Notifikasi memakai role \"status\" dan aria-live \"polite\". Hormati prefers-reduced-motion: tanpa gerak, hanya fade, masa tampil tetap tepat 2 detik',
-      '- Jangan tampilkan notifikasi bila aplikasi sudah terinstal atau berjalan standalone (display-mode: standalone atau navigator.standalone). Jangan menampilkan notifikasi yang tombolnya tidak berfungsi',
-      '',
-      'AUDIT KHUSUS GARIS COUNTDOWN (WAJIB DIBUKTIKAN)',
-      '- Jangan menganggap countdown selesai hanya karena timer auto-dismiss bekerja. Garis visual harus benar-benar terlihat dan bergerak; fungsi timer dan indikator visual wajib diuji secara terpisah.',
-      '- Telusuri penyebab garis tidak terlihat: pastikan elemen track dan fill benar-benar dibuat, direferensikan dengan benar, dimasukkan ke DOM, memiliki ukuran terhitung, dan tidak tertutup elemen lain.',
-      '- Periksa computed style untuk height, position, inset, background-color, opacity, visibility, transform, transform-origin, z-index, overflow, dan clipping pada track, fill, serta seluruh ancestor yang relevan.',
-      '- Pastikan track dan fill berada pada lapisan visual paling atas di dalam kartu, mempunyai tinggi minimal 2px, warna kontras, dan tidak tertutup border, pseudo-element, konten, atau stacking context lain.',
-      '- Pastikan transform awal scaleX(1) diterapkan dan sempat dirender sebelum Animation.play/animate dimulai. Gunakan referensi elemen langsung, bukan selector yang rentan salah sasaran.',
-      '- Gunakan satu animasi Web Animations API yang disimpan dalam satu variabel. Animasi visual berjalan linear selama 2000ms dengan transform-origin: left center; pangkal kiri tidak bergerak dan ujung kanan menyusut ke kiri. Jangan gunakan transform-origin: right center, animasikan width, atau gunakan scaleX(-1).',
-      '- Gunakan deadline absolut performance.now() + 2000 sebagai acuan waktu. Timer auto-dismiss tetap menjadi pengendali utama walaupun Web Animations API gagal atau tidak tersedia.',
-      '- Bila Web Animations API gagal, aktifkan fallback visual satu kali tanpa mengubah deadline atau membuat timer baru. Laporkan fallback yang benar-benar digunakan.',
-      '- Verifikasi secara visual pada awal countdown garis terisi penuh, sekitar 1000ms tersisa garis kira-kira setengah, dan saat 2000ms garis habis serta notifikasi ditutup. Jangan menyatakan lulus hanya dari inspeksi kode.',
-      '- Uji secara terpisah: (A) notifikasi dibiarkan tanpa interaksi hingga tertutup otomatis; (B) swipe ke atas; (C) swipe ke bawah; (D) swipe ke kiri; (E) swipe ke kanan; (F) Install; (G) appinstalled. Pastikan setiap jalur menghentikan timer dan animasi dengan benar.',
-      '- Ulangi pengujian setelah reload dan pada lebar 320px, ponsel umum, tablet, serta desktop. Pastikan tidak ada horizontal overflow, garis terpotong, atau notifikasi tertinggal.',
-      '- Jika browser/perangkat tidak tersedia, tandai pengujian tersebut sebagai BELUM DIUJI. Jangan mengganti pengujian nyata dengan kata-kata seperti dibayangkan, diasumsikan, atau seharusnya berhasil.',
-      '',
-      'PENEMPATAN TOMBOL INSTALL PERMANEN (WAJIB)',
-      '- Cari di seluruh kode website saya semua tombol, tautan, dan elemen Install yang sudah ada, terutama yang ada di header atau baris judul atas, lalu HAPUS TOTAL: elemen HTML-nya, aturan CSS-nya, dan semua kode JavaScript yang menampilkan, menyembunyikan, atau mengikat klik elemen itu (termasuk variabel, id, dan event listener yang tidak terpakai lagi)',
-      '- Hapus hanya tombol/banner Install lama yang duplikat atau tidak konsisten. Pertahankan satu komponen tombol Install permanen yang dapat diakses dari setiap bagian Pengaturan; jangan menghapus akses install permanen.',
-      '- Gunakan satu listener beforeinstallprompt dan satu sumber state deferredPrompt. Semua tombol Install permanen di seluruh Pengaturan harus menggunakan alur yang sama; jangan membuat listener atau alur prompt duplikat.',
-      '- Rapikan setiap bagian Pengaturan: tombol Install ditempatkan pada area tindakan/pengaturan aplikasi yang jelas, konsisten, tidak mengganggu isi, dan tetap mudah ditemukan.',
-      '- Di akhir jawaban, sebutkan komponen install yang dipertahankan, duplikasi yang dibersihkan, serta file yang diubah.',
+      'NOTIFIKASI PENGENALAN INSTALL (OPSIONAL DAN RINGKAS)',
+      '- Jika notifikasi pengenalan dipertahankan, jadikan hanya petunjuk singkat yang tidak menggantikan pusat akses utama. Notifikasi tidak boleh menjadi satu-satunya tempat akses Install dan tidak boleh memuat tombol Install kedua yang membingungkan.',
+      '- Notifikasi pengenalan bersifat opsional; utamakan akses Install yang menetap di pusat akses utama daripada banner sementara.',
+      '- Jangan membuat countdown, garis progres, swipe wajib, atau animasi kompleks yang tidak diperlukan. Prioritaskan perilaku sederhana, konsisten, mudah diuji, dan tidak mengganggu pengguna.',
+      '- Jangan munculkan notifikasi jika aplikasi sudah terpasang/berjalan standalone. Jangan mengklaim dukungan install pada browser yang tidak menyediakannya.',
       '',
       'LARANGAN FITUR PERBARUI (WAJIB)',
       '- Dilarang membuat notifikasi, banner, tombol, atau teks \"Perbarui\", \"Versi baru tersedia\", atau sejenisnya. Yang ada hanya notifikasi Install',
@@ -1160,10 +790,9 @@
       '- Semua listener harus memiliki lifecycle yang jelas. Bersihkan listener, timeout, interval, observer, pointer capture, dan objek Animation pada setiap jalur keluar.',
       '- Animasi harus konsisten, singkat, dan terasa natural. Prioritaskan transform dan opacity; hindari animasi layout seperti width, height, top, left, margin, atau properti yang memicu layout berulang.',
       '- Gunakan easing yang konsisten dan durasi yang proporsional. Jangan memakai bouncing berlebihan, efek berkilau, animasi dekoratif tanpa fungsi, atau transisi yang membuat antarmuka terasa lambat.',
-      '- ARAH GARIS COUNTDOWN HARUS KE KIRI: fill mulai penuh; pangkal/sisi kiri tetap diam; ujung kanan bergerak ke kiri sampai habis. Gunakan transform-origin: left center dan animasikan scaleX(1) menjadi scaleX(0) secara linear. Dilarang memakai transform-origin: right center, menggerakkan seluruh elemen ke kiri, membuat ujung kiri bergerak ke kanan, memakai scaleX(-1), atau mengubah width lewat layout.',
-      '- Pastikan track countdown dan fill benar-benar terlihat di atas tepi bawah kartu: track dan fill berupa elemen block dengan tinggi 2px, posisi absolute di dasar kartu, z-index di atas latar kartu, fill berwarna aksen yang kontras, opacity 1, dan tidak tertutup elemen lain. Uji visual bahwa garis penuh saat mulai, sekitar setengah setelah 1 detik, lalu kosong setelah 2 detik.',
-      '- Countdown visual dan timer penutupan memakai satu deadline absolut dan satu timer satu-kali. Ketika deadline tercapai, notifikasi langsung masuk status closed dan langsung disembunyikan; dilarang reset, restart, loop, atau muncul kembali pada halaman yang sama.',
-      '- Hormati prefers-reduced-motion tanpa menghilangkan fungsi, durasi countdown, atau aksesibilitas. Jangan mengandalkan animasi sebagai satu-satunya pemicu logika.',
+      '- Menu Pengaturan harus memiliki satu sumber state, satu pemicu, satu panel, dan satu alur penutupan; cegah menu ganda, state aria yang tidak sinkron, serta event listener yang terpasang berulang.',
+      '- Pastikan menu tetap berada dalam viewport pada layar kecil, memiliki kontras yang memadai, dan tidak terpotong oleh ancestor dengan overflow atau stacking context yang keliru.',
+      '- Hormati prefers-reduced-motion tanpa menghilangkan fungsi atau aksesibilitas. Jangan mengandalkan animasi sebagai satu-satunya pemicu logika.',
       '- Antarmuka wajib rapi pada lebar 320px hingga desktop: tidak ada horizontal overflow, teks terpotong tanpa alasan, tombol saling menimpa, safe-area terabaikan, atau area sentuh terlalu kecil.',
       '- Gunakan HTML semantik, label input yang terhubung, nama aksesibel, status aria yang tepat, urutan fokus logis, dan indikator fokus yang jelas. Jangan mengorbankan aksesibilitas demi animasi.',
       '- Jaga keamanan: jangan gunakan eval atau Function, jangan menyisipkan input pengguna melalui innerHTML, validasi data sebelum digunakan, dan gunakan textContent untuk teks dinamis.',
@@ -1173,9 +802,9 @@
       '',
       'PROSES WAJIB SEBELUM MENJAWAB',
       '1. Baca seluruh kode website saya dan catat semua file, path, fitur, dan semua elemen Install yang ada',
-      '2. Tulis semua file yang diminta dan hapus semua tombol Install lama',
+      '2. Implementasikan satu menu Pengaturan global melalui ikon tiga titik dan tempatkan satu tindakan Install di dalamnya; bersihkan seluruh akses Install duplikat tanpa menghapus fungsi instalasi',
       '3. Periksa ulang satu per satu: sintaks, tanda kurung dan kutip, JSON valid, nama variabel, urutan pemuatan skrip, kecocokan semua path, dan tidak ada sisa kode tombol lama',
-      '4. Verifikasi alur: notifikasi pengenalan muncul otomatis hanya sekali per pengguna/perangkat, tampil sebagai kartu pendek di bagian atas dan menutup sendiri setelah 2 detik; tombol Install permanen tetap tersedia di setiap bagian Pengaturan, termasuk setelah notifikasi ditutup atau pernah ditampilkan. Jangan mengklaim pengujian browser yang tidak benar-benar dilakukan.',
+      '4. Verifikasi alur: menu tiga titik dapat dibuka/ditutup dengan mouse, sentuhan, Escape, dan klik di luar; satu tindakan Install bekerja pada browser yang mendukung prompt serta menampilkan panduan manual pada Safari/iOS dan browser lain yang belum mendukung. Pastikan tidak ada tombol Install duplikat.',
       '5. Perbaiki semua temuan, lalu ulangi pemeriksaan sampai seluruh pemeriksaan yang dapat dilakukan lulus. Jangan mengklaim pengujian browser/perangkat telah dilakukan jika memang tidak dijalankan',
       '6. Lakukan audit akhir: konsistensi nama file dan path, validitas JSON, urutan pemuatan skrip, event listener, timer, cleanup, aksesibilitas, responsive layout, keamanan input, dan regresi fitur lama',
       '7. Jika lingkungan memungkinkan, jalankan pemeriksaan sintaks, validasi HTML/JSON, dan uji fungsional pada Chrome. Catat hasil aktual, termasuk yang belum dapat diuji',
@@ -1296,6 +925,83 @@
   }
   $('viewCopy').addEventListener('click', reveal);
   $('gateBtn').addEventListener('click', reveal);
+
+  /* ---------- Menu aplikasi dan instalasi PWA ---------- */
+  (function setupAppMenu() {
+    var trigger = $('appMenuTrigger');
+    var panel = $('appMenuPanel');
+    var installButton = $('appInstallAction');
+    var installLabel = $('appInstallLabel');
+    var installDetail = $('appInstallDetail');
+    var installState = $('appInstallState');
+    var note = $('appInstallNote');
+    if (!trigger || !panel || !window.PWAInstall) return;
+
+    function openMenu() {
+      panel.hidden = false;
+      trigger.setAttribute('aria-expanded', 'true');
+    }
+    function closeMenu(returnFocus) {
+      panel.hidden = true;
+      trigger.setAttribute('aria-expanded', 'false');
+      if (returnFocus) trigger.focus();
+    }
+    function refreshInstallRow() {
+      var api = window.PWAInstall;
+      note.hidden = true;
+      if (api.isStandalone()) {
+        installLabel.textContent = 'Aplikasi sudah terpasang';
+        installDetail.textContent = 'Aplikasi berjalan dalam mode aplikasi';
+        installState.textContent = 'TERPASANG';
+        installState.classList.add('ready');
+        installButton.disabled = true;
+      } else {
+        installLabel.textContent = 'Install aplikasi';
+        installDetail.textContent = api.canPrompt() ? 'Pasang aplikasi langsung ke perangkat' : 'Lihat cara memasang aplikasi di perangkat';
+        installState.textContent = api.canPrompt() ? 'SIAP' : 'PETUNJUK';
+        installState.classList.toggle('ready', api.canPrompt());
+        installButton.disabled = false;
+      }
+    }
+    trigger.addEventListener('click', function () {
+      if (panel.hidden) openMenu(); else closeMenu(false);
+    });
+    document.addEventListener('click', function (event) {
+      if (!panel.hidden && !event.target.closest('#appMenuWrap')) closeMenu(false);
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && !panel.hidden) { event.preventDefault(); closeMenu(true); }
+    });
+    installButton.addEventListener('click', function () {
+      var api = window.PWAInstall;
+      if (api.isStandalone()) { refreshInstallRow(); return; }
+      if (api.isIOS) {
+        note.textContent = 'Untuk memasang di iPhone atau iPad: buka menu Bagikan pada Safari, lalu pilih “Tambahkan ke Layar Utama”.';
+        note.hidden = false;
+        return;
+      }
+      if (api.canPrompt()) {
+        installDetail.textContent = 'Menunggu konfirmasi dari browser…';
+        api.install().then(function (result) {
+          if (result === 'accepted') {
+            installDetail.textContent = 'Permintaan pemasangan diterima browser.';
+            installState.textContent = 'DIPROSES';
+          } else if (result === 'dismissed') {
+            installDetail.textContent = 'Pemasangan dibatalkan. Anda dapat mencoba lagi.';
+            refreshInstallRow();
+          } else {
+            installDetail.textContent = 'Browser belum dapat memulai pemasangan. Coba menu browser.';
+            installState.textContent = 'PETUNJUK';
+          }
+        });
+      } else {
+        note.textContent = 'Opsi pemasangan belum diberikan oleh browser. Pastikan situs dibuka melalui HTTPS dan memenuhi persyaratan PWA. Pada browser yang mendukungnya, buka menu browser lalu pilih “Install app” atau “Tambahkan ke layar utama”.';
+        note.hidden = false;
+      }
+    });
+    window.addEventListener('pwa-install-state', refreshInstallRow);
+    refreshInstallRow();
+  })();
 
   /* ---------- PWA: service worker ---------- */
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
