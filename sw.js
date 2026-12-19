@@ -2,12 +2,12 @@
 'use strict';
 
 var CACHE_PREFIX = 'prompt-pwa-';
-var CACHE_VERSION = 'v2.2.0';
+var CACHE_VERSION = 'v2.1.0';
 var SHELL_CACHE = CACHE_PREFIX + 'shell-' + CACHE_VERSION;
 var SHELL_FILES = [
   './',
   './index.html',
-  './manifest.json',
+  './manifest.webmanifest',
   './offline.html',
   './icons/icon.svg',
   './icons/icon-192.png',
@@ -48,19 +48,10 @@ self.addEventListener('fetch', function (event) {
 
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request).then(function (response) {
-        if (response && response.ok && response.type === 'basic') {
-          var pageCopy = response.clone();
-          caches.open(SHELL_CACHE).then(function (cache) {
-            return cache.put(request, pageCopy);
-          }).catch(function () {});
-        }
-        return response;
-      }).catch(function () {
-        return caches.match(request, { ignoreSearch: true }).then(function (samePage) {
-          return samePage || caches.match('./index.html');
-        }).then(function (cachedPage) {
-          return cachedPage || caches.match('./offline.html');
+      fetch(request).catch(function () {
+        return caches.match('./index.html').then(function (cachedPage) {
+          if (cachedPage) return cachedPage;
+          return caches.match('./offline.html');
         });
       })
     );
