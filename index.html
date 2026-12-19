@@ -23,14 +23,39 @@
 (function () {
   'use strict';
   var KEY = 'pwa-installed';
+  var TTL = 14 * 24 * 60 * 60 * 1000;
+  var GRACE = 60 * 1000;
   var deferredPrompt = null;
+  var relatedSupported = typeof navigator.getInstalledRelatedApps === 'function';
+  var relatedChecked = false;
   var relatedInstalled = false;
   var processing = false;
 
-  function readFlag() { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } }
-  function writeFlag(on) { try { if (on) localStorage.setItem(KEY, '1'); else localStorage.removeItem(KEY); } catch (e) {} }
+  function rawFlag() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
+  function flagAge() {
+    var t = parseInt(rawFlag(), 10);
+    return t > 1000000000000 ? Date.now() - t : Infinity;
+  }
+  function readFlag() { return flagAge() < TTL; }
+  function writeFlag(on) { try { if (on) localStorage.setItem(KEY, String(Date.now())); else localStorage.removeItem(KEY); } catch (e) {} }
   function notify() { window.dispatchEvent(new CustomEvent('pwa-install-state')); }
   function modeMatch(mode) { try { return !!(window.matchMedia && window.matchMedia('(display-mode: ' + mode + ')').matches); } catch (e) { return false; } }
+
+  /* Pemulihan: hapus sisa status install yang usang (aplikasi sudah dihapus dari perangkat). Data pengguna tidak disentuh. */
+  function clearStaleState() {
+    if (rawFlag() === null) return;
+    writeFlag(false);
+    try {
+      var guard = 'pwa-reset-done';
+      if (sessionStorage.getItem(guard) === '1') return;
+      sessionStorage.setItem(guard, '1');
+    } catch (e) {}
+    try {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistration().then(function (reg) { if (reg) return reg.update(); }).catch(function () {});
+      }
+    } catch (e) {}
+  }
 
   function runningAsApp() {
     return modeMatch('standalone') || modeMatch('fullscreen') || modeMatch('minimal-ui') || modeMatch('window-controls-overlay') ||
@@ -39,16 +64,22 @@
   function isInstalled() {
     if (runningAsApp()) return true;
     if (deferredPrompt) return false;
-    return relatedInstalled || readFlag();
+    if (flagAge() < GRACE) return true;
+    if (relatedSupported) return relatedChecked && relatedInstalled;
+    return readFlag();
   }
   function checkRelated() {
-    if (!navigator.getInstalledRelatedApps) return;
+    if (!relatedSupported) return;
     try {
       navigator.getInstalledRelatedApps().then(function (apps) {
         var found = !!(apps && apps.length);
-        if (found !== relatedInstalled) { relatedInstalled = found; notify(); }
-      }).catch(function () {});
-    } catch (e) {}
+        var changed = !relatedChecked || found !== relatedInstalled;
+        relatedChecked = true;
+        relatedInstalled = found;
+        if (!found && !runningAsApp() && flagAge() >= GRACE) clearStaleState();
+        if (changed) notify();
+      }).catch(function () { relatedSupported = false; notify(); });
+    } catch (e) { relatedSupported = false; }
   }
 
   window.PWAInstall = {
@@ -67,7 +98,7 @@
       try {
         var result = promptEvent.prompt();
         return Promise.resolve(result).then(function () { return promptEvent.userChoice; }).then(function (choice) {
-          if (choice && choice.outcome === 'accepted') { processing = true; writeFlag(true); notify(); return 'accepted'; }
+          if (choice && choice.outcome === 'accepted') { writeFlag(true); processing = false; notify(); return 'accepted'; }
           return 'dismissed';
         });
       } catch (error) { return Promise.resolve('unavailable'); }
@@ -76,10 +107,11 @@
 
   window.addEventListener('beforeinstallprompt', function (event) {
     event.preventDefault();
+    clearStaleState();
+    writeFlag(false);
     deferredPrompt = event;
     relatedInstalled = false;
     processing = false;
-    writeFlag(false);
     notify();
   });
   window.addEventListener('appinstalled', function () {
@@ -735,6 +767,7 @@
     "ATURAN UTAMA",
     "MENU INSTALL (TIGA TITIK ATAU PENGATURAN)",
     "PERILAKU INSTALL DAN DETEKSI TERPASANG",
+    "PEMULIHAN SETELAH APLIKASI DIHAPUS",
     "SPESIFIKASI TEKNIS PWA",
     "TAMPILAN DAN AKSESIBILITAS",
     "LARANGAN",
@@ -792,10 +825,11 @@
       "- Jangan mengubah tinggi header, menggeser layout, atau mengubah hierarki navigasi tanpa alasan teknis yang kuat. Pertahankan semua item dan fungsi menu lain.",
       '',
       "PERILAKU INSTALL DAN DETEKSI TERPASANG",
-      "- Buat satu fungsi isInstalled() sebagai satu-satunya sumber kebenaran, dengan pengecekan berlapis: (a) matchMedia display-mode standalone, fullscreen, minimal-ui, dan window-controls-overlay; (b) navigator.standalone untuk iOS; (c) document.referrer berawalan android-app://; (d) navigator.getInstalledRelatedApps() bila tersedia, dengan try/catch dan penanganan Promise; (e) penanda localStorage (misalnya pwa-installed) dengan try/catch.",
+      "- Buat satu fungsi isInstalled() sebagai satu-satunya sumber kebenaran. Urutan bukti, dari yang terkuat: (a) mode aplikasi sedang berjalan: matchMedia display-mode standalone, fullscreen, minimal-ui, window-controls-overlay, navigator.standalone (iOS), atau document.referrer berawalan android-app://; (b) beforeinstallprompt sedang tersimpan di deferredPrompt, artinya BELUM terpasang; (c) penanda baru: penanda localStorage yang ditulis kurang dari 60 detik lalu oleh appinstalled atau userChoice accepted (masa tenggang karena API pengecekan bisa terlambat); (d) navigator.getInstalledRelatedApps() bila didukung, dengan try/catch dan penanganan Promise. Bila didukung, hasilnya OTORITATIF di tab browser: daftar kosong berarti belum terpasang dan penanda lama WAJIB diabaikan; (e) penanda localStorage hanya sebagai cadangan pada browser yang tidak mendukung getInstalledRelatedApps.",
+      "- Simpan penanda localStorage sebagai cap waktu (bukan angka 1 atau true) dengan masa berlaku maksimal 14 hari yang diperbarui setiap aplikasi berjalan dalam mode aplikasi. Penanda berformat lama atau yang sudah kedaluwarsa dianggap tidak ada. Sebelum hasil getInstalledRelatedApps() tiba, jangan tampilkan \"Sudah terinstall\" kecuali bukti (a) atau (c); tampilkan Install aktif lalu perbarui bila hasilnya berubah.",
       "- Pasang SATU listener beforeinstallprompt secara sinkron di skrip paling awal (bukan di dalam load, DOMContentLoaded, atau setTimeout), simpan event di satu variabel deferredPrompt, dan panggil preventDefault. Event hanya bisa dipakai sekali: kosongkan variabelnya sebelum menunggu userChoice.",
-      "- beforeinstallprompt yang menyala adalah bukti aplikasi BELUM terpasang: hapus penanda localStorage yang usang agar aplikasi yang sudah dihapus dari perangkat dapat dipasang lagi.",
-      "- Tulis penanda localStorage setiap kali halaman berjalan dalam mode aplikasi (standalone), saat appinstalled, dan saat userChoice accepted. Dengan begitu tab browser biasa langsung menampilkan \"Sudah terinstall\" setelah aplikasi pernah dipasang atau dibuka dari ikonnya.",
+      "- beforeinstallprompt yang menyala adalah bukti pasti aplikasi BELUM terpasang: segera jalankan pemulihan (lihat bagian PEMULIHAN SETELAH APLIKASI DIHAPUS), simpan event di deferredPrompt, dan tampilkan Install aktif.",
+      "- Tulis penanda (cap waktu) hanya pada tiga saat: halaman berjalan dalam mode aplikasi, event appinstalled, dan userChoice accepted. Dengan begitu tab browser biasa menampilkan \"Sudah terinstall\" setelah aplikasi dipasang, tetapi penanda tidak pernah dipercaya lebih kuat daripada hasil getInstalledRelatedApps().",
       "- Jalankan ulang pengecekan saat halaman dimuat, pageshow, visibilitychange, appinstalled, perubahan display-mode, dan tepat sebelum prompt() dipanggil. Render tampilan menu dari satu fungsi yang sama.",
       "- Jika isInstalled() benar: item dinonaktifkan (atribut disabled dan aria-disabled), judul \"Sudah terinstall\", deskripsi \"Aplikasi sudah ada di perangkat Anda\", lencana \"Terinstall\", tampilan sesuai keadaan \"Sudah terpasang\" di atas. prompt() tidak boleh dapat dipicu.",
       "- Jika isInstalled() salah: item aktif dengan judul \"Install aplikasi\" dan lencana \"Install\" (tanpa lencana lain). Saat diklik: (1) jalankan ulang pengecekan terpasang termasuk getInstalledRelatedApps() dan tunggu hasilnya; jika ternyata sudah terpasang, langsung ubah menjadi \"Sudah terinstall\"; (2) jika deferredPrompt tersedia, panggil prompt() langsung dari klik pengguna dan tampilkan \"Memasang\" hanya selama menunggu userChoice; (3) jika deferredPrompt belum tersedia, JANGAN menampilkan panduan atau catatan; ubah deskripsi satu baris menjadi \"Browser sedang menyiapkan pemasangan. Coba lagi sesaat lagi.\" selama 3 detik, lalu kembalikan.",
@@ -803,6 +837,14 @@
       "- iPhone dan iPad (Safari) tidak memiliki beforeinstallprompt dan hanya bisa dideteksi lewat mode standalone. Item tetap tampil \"Install aplikasi\"; saat diketuk, ubah deskripsi menjadi satu baris \"Ketuk Bagikan, lalu Tambah ke Layar Utama\" selama 6 detik, tanpa kotak catatan atau panel tambahan. Jelaskan keterbatasan deteksi ini secara jujur di laporan akhir.",
       "- Klik ganda cepat pada Install tidak boleh memicu prompt() dua kali, dan klik item tidak boleh menutup menu sebelum aksinya selesai diproses.",
       '',
+      "PEMULIHAN SETELAH APLIKASI DIHAPUS",
+      "- Masalah yang harus dicegah: aplikasi dihapus dari perangkat, tetapi sisa status install di browser membuat tombol tetap \"Sudah terinstall\" sehingga tidak bisa dipasang ulang kecuali pengguna menghapus data situs, cookie, dan cache secara manual. Pengguna TIDAK boleh perlu melakukan itu.",
+      "- Browser tidak menyediakan event saat aplikasi dihapus, jadi pemulihan harus otomatis dan berbasis bukti. Buat satu fungsi clearStaleState() yang dipanggil saat ada bukti belum terpasang: (1) beforeinstallprompt menyala; (2) getInstalledRelatedApps() berhasil dan hasilnya kosong padahal penanda ada, di tab browser biasa dan di luar masa tenggang 60 detik.",
+      "- clearStaleState() hanya menghapus sisa status install milik aplikasi: penanda pwa-installed dan seluruh kunci localStorage atau sessionStorage berawalan pwa-. Bila Anda juga membersihkan Cache Storage milik aplikasi (nama berawalan khusus aplikasi), segera isi ulang cache dasar dengan cache.addAll agar mode offline tetap berfungsi. Panggil registration.update() pada service worker; jangan melepas (unregister) service worker saat prompt sedang menunggu, karena dapat membatalkan kelayakan install.",
+      "- Dilarang menghapus cookie sesi, token login, data akun, atau data buatan pengguna, karena bukti di atas tidak 100% pasti dan salah hapus akan mengeluarkan pengguna dari akunnya. Cookie dan data situs tidak diperlukan untuk pemasangan ulang bila logika di atas benar.",
+      "- Pemulihan berjalan paling banyak sekali per sesi (pakai penanda sessionStorage) agar tidak berulang atau membuat loop, dan semua operasinya dibungkus try/catch.",
+      "- Uji wajib: pasang aplikasi, buka dari ikon, hapus aplikasi dari perangkat, lalu buka lagi situs di tab browser. Tombol harus kembali \"Install\" dan aktif tanpa menghapus data situs secara manual, dan prompt() harus berhasil memasang ulang. Jika browser tidak menembakkan beforeinstallprompt, laporkan penyebab yang sebenarnya (misalnya syarat installable belum terpenuhi) dan jangan menutupinya dengan penanda palsu.",
+      "",
       "SPESIFIKASI TEKNIS PWA",
       "- manifest.json berupa JSON valid (tanpa koma berlebih dan komentar) berisi name, short_name, id yang stabil, start_url, scope, display standalone, background_color, theme_color, dan icons.",
       "- Tambahkan related_applications berisi satu entri {\"platform\": \"webapp\", \"url\": \"URL absolut manifest.json\"} dan prefer_related_applications false, agar getInstalledRelatedApps() dapat mengenali aplikasi yang sudah terpasang.",
@@ -822,7 +864,7 @@
       "- Hindari pekerjaan berat di main thread, query DOM berulang, layout thrashing, dan pemuatan aset yang tidak digunakan. Konsistenkan format kode, penamaan, dan indentasi.",
       '',
       "LARANGAN",
-      "- Dilarang membuat fitur perbarui dalam bentuk apa pun: teks \"Perbarui\" atau \"Versi baru tersedia\", updatefound, registration.waiting, SKIP_WAITING, atau reload pada controllerchange. Dilarang memuat ulang halaman otomatis dan menghapus data pengguna.",
+      "- Dilarang membuat fitur perbarui dalam bentuk apa pun: teks \"Perbarui\" atau \"Versi baru tersedia\", updatefound, registration.waiting, SKIP_WAITING, atau reload pada controllerchange. Dilarang memuat ulang halaman otomatis dan menghapus data pengguna (pemulihan status install diatur terpisah dan hanya menyentuh status install).",
       "- Dilarang menempatkan Install di luar menu: tautan lepas di header, footer, banner, kartu, popup, modal otomatis, tombol melayang, atau bottom bar.",
       "- Dilarang membuat petunjuk, panduan manual, kotak catatan, tooltip, banner, toast, snackbar, modal, atau popup promosi, serta lencana atau teks \"Petunjuk\" dan \"Siap\". Satu-satunya teks tambahan yang boleh muncul adalah perubahan singkat satu baris pada deskripsi item Install seperti diatur di atas.",
       "- Dilarang membuat menu kedua, ikon tiga titik kedua, tombol Pengaturan kedua, atau tombol Install kedua.",
@@ -832,7 +874,7 @@
       "1. Pemetaan: daftar semua file, path, id elemen, class, fungsi, variabel global, event listener, dan dependensi antar file, termasuk semua elemen dan kode Install lama. Jangan mengubah apa pun sebelum selesai.",
       "2. Rencana: tulis perubahan per file beserta alasan, risiko regresi, dan cara memverifikasinya.",
       "3. Penulisan: tulis kode lengkap per file. Setiap id, class, path, dan nama fungsi yang dirujuk harus ada dan ditulis persis sama (huruf besar kecil, ekstensi, garis miring).",
-      "4. Telusuri eksekusi dari awal pemuatan sampai interaksi pengguna pada semua jalur: pemuatan pertama dan ulang, offline, belum terpasang, sudah terpasang di tab browser, sudah terpasang dan dibuka dari ikon, beforeinstallprompt datang sebelum dan sesudah DOM siap, install diterima, install dibatalkan, dan browser tanpa dukungan.",
+      "4. Telusuri eksekusi dari awal pemuatan sampai interaksi pengguna pada semua jalur: pemuatan pertama dan ulang, offline, belum terpasang, sudah terpasang di tab browser, sudah terpasang dan dibuka dari ikon, aplikasi dihapus lalu situs dibuka lagi, beforeinstallprompt datang sebelum dan sesudah DOM siap, install diterima, install dibatalkan, dan browser tanpa dukungan.",
       "5. Pemeriksaan silang: cocokkan id dan class di JavaScript dengan HTML dan CSS; cocokkan path di manifest, service worker, dan <head> dengan file yang ada; pastikan kurung, kutip, dan koma seimbang, JSON valid, dan urutan pemuatan skrip benar.",
       "6. Uji kondisi tepi: elemen null, localStorage diblokir, getInstalledRelatedApps tidak tersedia atau gagal, service worker gagal mendaftar, jaringan lambat, klik ganda cepat, rotasi layar, lebar 320px, mode gelap, dan reduced-motion, semuanya tanpa error di konsol.",
       "7. Uji regresi: semua fitur lama tetap berjalan sama dan tidak ada kode, gaya, atau elemen lama yang rusak atau tertimpa.",
@@ -844,7 +886,7 @@
       "2. Kode lengkap setiap file, masing-masing dengan nama file sebagai judul",
       "3. Hasil pemeriksaan yang benar-benar dilakukan, termasuk yang belum dapat diuji",
       "4. Keterbatasan yang masih ada (misalnya deteksi terpasang di iOS)",
-      "5. Langkah uji manual di Chrome DevTools: tab Application (Manifest, Service Workers, Storage), tab Console tanpa error, dan Lighthouse PWA; uji tiga kondisi: belum terpasang, terpasang dan dibuka di tab browser, terpasang dan dibuka dari ikon",
+      "5. Langkah uji manual di Chrome DevTools: tab Application (Manifest, Service Workers, Storage), tab Console tanpa error, dan Lighthouse PWA; uji tiga kondisi: belum terpasang, terpasang dan dibuka di tab browser, terpasang dan dibuka dari ikon, serta dihapus lalu dipasang ulang tanpa menghapus data situs",
       '',
       'KODE WEBSITE SAYA',
       block
