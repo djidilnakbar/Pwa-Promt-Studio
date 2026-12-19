@@ -2,7 +2,7 @@
 'use strict';
 
 var CACHE_PREFIX = 'prompt-pwa-';
-var CACHE_VERSION = 'v2.2.0';
+var CACHE_VERSION = 'v2.3.0';
 var SHELL_CACHE = CACHE_PREFIX + 'shell-' + CACHE_VERSION;
 var SHELL_FILES = [
   './',
