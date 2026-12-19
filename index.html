@@ -387,42 +387,46 @@
   .app-menu-trigger svg { width: 21px; height: 21px; fill: currentColor; }
   .app-menu-panel {
     position: absolute; z-index: 80; top: calc(100% + 12px); right: 0;
-    width: min(340px, calc(100vw - 28px)); padding: 12px;
-    border: 1px solid rgba(12,20,36,.08); border-radius: 20px;
-    background: linear-gradient(180deg, #ffffff 0%, #f8f9fd 100%);
-    box-shadow: 0 1px 0 rgba(255,255,255,.9) inset, 0 2px 6px rgba(12,20,36,.06), 0 24px 56px -12px rgba(12,20,36,.26);
+    width: min(344px, calc(100vw - 28px)); padding: 14px; overflow: hidden;
+    border: 1px solid rgba(12,20,36,.09); border-radius: 22px;
+    background: linear-gradient(180deg, #ffffff 0%, #f6f8fd 100%);
+    box-shadow: 0 1px 0 rgba(255,255,255,.95) inset, 0 2px 6px rgba(12,20,36,.05), 0 30px 64px -16px rgba(12,20,36,.30);
     transform-origin: top right; animation: menuIn .18s cubic-bezier(.2,.8,.2,1);
   }
+  .app-menu-panel::before { content: ""; position: absolute; left: 22px; right: 22px; top: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--accent), transparent); opacity: .45; }
   @keyframes menuIn { from { opacity: 0; transform: translateY(-6px) scale(.97); } to { opacity: 1; transform: none; } }
   .app-menu-panel[hidden] { display: none !important; }
-  .app-menu-head { padding: 8px 8px 12px; }
+  .app-menu-head { padding: 6px 6px 14px; }
   .app-menu-title { margin: 0; color: var(--ink); font-size: 15px; font-weight: 800; letter-spacing: -.01em; }
   .app-menu-subtitle { margin: 4px 0 0; color: var(--muted); font-size: 11.5px; line-height: 1.5; }
-  .app-menu-divider { height: 1px; margin: 2px 0 10px; background: linear-gradient(90deg, transparent, var(--line-2), transparent); }
+  .app-menu-divider { height: 1px; margin: 0 0 12px; background: linear-gradient(90deg, transparent, var(--line-2), transparent); }
   .app-menu-item {
-    width: 100%; min-height: 66px; padding: 11px 12px; display: flex; align-items: center; gap: 12px;
-    border: 1px solid var(--line); border-radius: 15px; color: var(--ink); background: var(--surface); text-align: left; cursor: pointer;
-    box-shadow: 0 1px 2px rgba(12,20,36,.05); transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease;
+    width: 100%; min-height: 72px; padding: 12px 14px 12px 12px; display: flex; align-items: center; gap: 13px;
+    border: 1px solid var(--line); border-radius: 16px; color: var(--ink); text-align: left; cursor: pointer;
+    background: linear-gradient(180deg, #ffffff, #f9fafe);
+    box-shadow: 0 1px 0 #fff inset, 0 1px 2px rgba(12,20,36,.05);
+    transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease;
   }
-  .app-menu-item:hover:not(:disabled) { border-color: var(--accent); box-shadow: 0 8px 22px -8px rgba(29,63,191,.35); transform: translateY(-1px); }
+  .app-menu-item:hover:not(:disabled) { border-color: var(--accent); box-shadow: 0 1px 0 #fff inset, 0 12px 26px -10px rgba(29,63,191,.40); transform: translateY(-1px); }
   .app-menu-item:active:not(:disabled) { transform: scale(.985); }
-  .app-menu-item:disabled { cursor: not-allowed; background: var(--sunken); box-shadow: none; }
-  .app-menu-item:disabled .app-menu-icon { filter: grayscale(.6); opacity: .8; }
+  .app-menu-item:disabled { cursor: default; background: var(--sunken); box-shadow: none; }
+  .app-menu-item:disabled .app-menu-label { color: var(--ink-2); }
+  .app-menu-item[data-state="done"] .app-menu-icon { background: linear-gradient(145deg, #2f9e6b, #176b45); box-shadow: 0 6px 14px -4px rgba(23,107,69,.45), 0 1px 0 rgba(255,255,255,.35) inset; }
+  .app-menu-item[data-state="busy"] .app-menu-icon { opacity: .75; }
   .app-menu-icon {
-    width: 42px; height: 42px; flex: 0 0 42px; display: grid; place-items: center; border-radius: 13px; color: #fff;
-    background: linear-gradient(145deg, var(--accent), #0f2a8a); box-shadow: 0 6px 14px -4px rgba(29,63,191,.55), 0 1px 0 rgba(255,255,255,.35) inset;
+    width: 44px; height: 44px; flex: 0 0 44px; display: grid; place-items: center; border-radius: 14px; color: #fff;
+    background: linear-gradient(145deg, var(--accent), #0f2a8a); box-shadow: 0 8px 16px -6px rgba(29,63,191,.60), 0 1px 0 rgba(255,255,255,.38) inset;
   }
-  .app-menu-icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .app-menu-icon svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
   .app-menu-copy { min-width: 0; flex: 1; }
-  .app-menu-label { display: block; font-size: 13.5px; font-weight: 750; line-height: 1.35; }
-  .app-menu-detail { display: block; margin-top: 2px; color: var(--muted); font-size: 11.5px; line-height: 1.4; }
+  .app-menu-label { display: block; font-size: 14px; font-weight: 750; line-height: 1.35; letter-spacing: -.005em; }
+  .app-menu-detail { display: block; margin-top: 3px; color: var(--muted); font-size: 11.5px; line-height: 1.45; }
   .app-menu-state {
-    flex: 0 0 auto; padding: 4px 9px; border-radius: 999px; color: var(--muted); background: var(--sunken);
-    border: 1px solid var(--line); font-size: 9.5px; font-weight: 800; letter-spacing: .06em;
+    flex: 0 0 auto; padding: 5px 10px; border-radius: 999px; color: var(--accent); background: var(--accent-soft);
+    border: 1px solid rgba(29,63,191,.18); font-size: 9.5px; font-weight: 800; letter-spacing: .08em;
   }
-  .app-menu-state.ready { color: #0f6b3c; background: #e7f6ee; border-color: #bfe5cf; }
-  .app-menu-state.done { color: #3a4560; background: #e9edf5; border-color: #d3dae8; }
-  .app-menu-note { margin: 10px 2px 2px; padding: 11px 12px; border-radius: 13px; color: var(--ink-2); background: var(--sunken); border: 1px solid var(--line); font-size: 11.5px; line-height: 1.55; }
+  .app-menu-state.busy { color: var(--muted); background: var(--sunken); border-color: var(--line); }
+  .app-menu-state.done { color: #176b45; background: #e5f5ec; border-color: #bfe3cf; }
   @media (max-width: 520px) {
     .bar-in { gap: 10px; }
     .brand { min-width: 0; }
@@ -459,14 +463,13 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
       </button>
       <div class="app-menu-panel" id="appMenuPanel" role="dialog" aria-label="Menu aplikasi" hidden>
-        <div class="app-menu-head"><p class="app-menu-title">Menu aplikasi</p><p class="app-menu-subtitle">Akses instalasi dan informasi aplikasi di satu tempat.</p></div>
+        <div class="app-menu-head"><p class="app-menu-title">Menu aplikasi</p><p class="app-menu-subtitle">Pasang aplikasi untuk akses cepat dan tampilan penuh.</p></div>
         <div class="app-menu-divider"></div>
         <button type="button" class="app-menu-item" id="appInstallAction">
-          <span class="app-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v11"/><path d="m7 10 5 5 5-5"/><path d="M5 19h14"/></svg></span>
-          <span class="app-menu-copy"><span class="app-menu-label" id="appInstallLabel">Install aplikasi</span><span class="app-menu-detail" id="appInstallDetail">Tambahkan aplikasi ke perangkat Anda</span></span>
+          <span class="app-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" id="appInstallGlyph"><path d="M12 3v11"/><path d="m7 10 5 5 5-5"/><path d="M5 19h14"/></svg></span>
+          <span class="app-menu-copy"><span class="app-menu-label" id="appInstallLabel">Install aplikasi</span><span class="app-menu-detail" id="appInstallDetail">Pasang aplikasi ke perangkat Anda</span></span>
           <span class="app-menu-state" id="appInstallState">INSTALL</span>
         </button>
-        <div class="app-menu-note" id="appInstallNote" hidden></div>
       </div>
     </div>
   </div>
@@ -749,7 +752,7 @@
       'Anda adalah Principal Software Engineer, PWA Architect, Accessibility Engineer, Security Reviewer, dan Quality Assurance Engineer dengan standar kerja tertinggi. Anda menguasai HTML, CSS, JavaScript modern, standar web, service worker, aksesibilitas, keamanan, kompatibilitas browser, serta debugging mendalam. Anda sangat teliti: tidak pernah menebak, tidak pernah terburu-buru, memeriksa setiap baris yang Anda tulis seolah-olah akan dijalankan langsung di produksi, dan menolak menyerahkan hasil yang belum lolos seluruh pemeriksaan di bawah ini.',
       '',
       'TUJUAN',
-      'Ubah website saya menjadi PWA yang dapat diinstal melalui SATU tombol Install yang ditempatkan HANYA di menu Pengaturan atau menu tiga titik. Audit navigasi dan menu yang sudah ada terlebih dahulu. Jika sudah ada menu Pengaturan, masukkan Install ke dalamnya. Jika tidak ada Pengaturan tetapi sudah ada menu tiga titik, masukkan Install ke menu itu. Jika kedua menu itu belum ada, Anda WAJIB membuat satu tombol tiga titik (ikon SVG) di header yang membuka satu menu, lalu menempatkan Install di dalamnya. Tidak ada pilihan lokasi lain. Tampilan tombol tiga titik, menu, dan item Install harus sangat rapi, profesional, dan mewah. Jika aplikasi sudah terpasang di perangkat, Install tidak boleh bisa dipakai lagi dan harus berstatus Terpasang; jika belum terpasang, barulah Install aktif. Pengecekan status terpasang wajib dilakukan berlapis dan seteliti mungkin. Tidak ada fitur perbarui sama sekali.',
+      'Ubah website saya menjadi PWA yang dapat diinstal melalui SATU tombol Install yang ditempatkan HANYA di menu Pengaturan atau menu tiga titik. Audit navigasi dan menu yang sudah ada terlebih dahulu. Jika sudah ada menu Pengaturan, masukkan Install ke dalamnya. Jika tidak ada Pengaturan tetapi sudah ada menu tiga titik, masukkan Install ke menu itu. Jika kedua menu itu belum ada, Anda WAJIB membuat satu tombol tiga titik (ikon SVG) di header yang membuka satu menu, lalu menempatkan Install di dalamnya. Tidak ada pilihan lokasi lain. Tampilan tombol tiga titik, menu, dan item Install harus sangat rapi, profesional, dan mewah. Dua keadaan utama yang terlihat pengguna (selain \"Memasang\" sesaat saat prompt berlangsung): jika aplikasi BELUM terpasang, item menampilkan tulisan \"Install\" dan aktif; jika aplikasi SUDAH terpasang di perangkat, item menampilkan tulisan \"Sudah terinstall\" dan nonaktif sehingga tidak bisa dipakai lagi. Dilarang menampilkan petunjuk, panduan manual, atau lencana \"Petunjuk\" dalam bentuk apa pun. Pengecekan status terpasang wajib dilakukan berlapis dan seteliti mungkin. Tidak ada fitur perbarui sama sekali.',
       '',
       'DATA APLIKASI',
       '- Nama aplikasi : ' + name,
@@ -759,7 +762,7 @@
       '1. manifest.json lengkap dengan ikon 192x192 dan 512x512 (termasuk maskable)',
       '2. service-worker.js dengan cache dasar dan halaman offline',
       '3. Tag PWA di <head> dan kode pendaftaran service worker',
-      '4. Sistem install PWA lengkap: satu tombol Install di dalam menu Pengaturan atau menu tiga titik (dibuat jika belum ada), deteksi status terpasang berlapis, status Terpasang yang menonaktifkan Install, serta petunjuk manual untuk browser yang tidak mendukung beforeinstallprompt',
+      '4. Sistem install PWA lengkap: satu tombol Install di dalam menu Pengaturan atau menu tiga titik (dibuat jika belum ada), deteksi status terpasang berlapis, tulisan "Install" saat belum terpasang, dan tulisan "Sudah terinstall" yang menonaktifkan tombol saat sudah terpasang, tanpa petunjuk manual apa pun',
       '5. Menu tiga titik atau Pengaturan dengan tampilan sangat rapi, profesional, dan mewah; hapus semua akses Install lama/duplikat di tempat lain tanpa menghilangkan fungsinya',
       '',
       'KETENTUAN UMUM',
@@ -822,27 +825,28 @@
       '- Dilarang menempatkan Install sebagai tautan lepas di header, footer, banner, kartu, popup, modal otomatis, tombol melayang, bottom bar, atau lokasi lain di luar menu tersebut. Hasil akhir wajib memiliki tepat satu menu dan tepat satu tombol Install; dilarang membuat menu kedua, ikon tiga titik kedua, atau tombol Pengaturan kedua.',
       '- Tombol pemicu: ikon tiga titik SVG inline, area sentuh 44px, sudut membulat, garis tepi tipis, state hover, active, dan focus-visible yang halus, dengan aria-label, aria-haspopup, aria-expanded, dan aria-controls yang tepat.',
       '- Tampilan panel menu harus mewah dan konsisten: sudut membulat 16 sampai 20px, garis tepi tipis, bayangan berlapis yang lembut, latar serasi dengan warna tema (efek kaca halus dengan backdrop-filter boleh dipakai bila ada fallback warna solid), serta header panel berisi nama aplikasi dan keterangan singkat.',
-      '- Item Install ditampilkan sebagai satu baris menu yang elegan: kotak ikon SVG berukuran 40px dengan gradasi halus warna tema, judul tebal, deskripsi satu baris berwarna lembut, dan lencana status berbentuk pil (Siap, Petunjuk, Memasang, Terpasang). Gunakan pemisah halus, jarak lega berdasarkan skala 4/8px, tipografi konsisten, dan kontras yang cukup. Hindari warna mencolok, efek neon, berkilau, atau dekorasi berlebihan; kemewahan berasal dari proporsi, ruang kosong, dan detail yang presisi.',
+      '- Item Install ditampilkan sebagai satu baris menu yang elegan dan mewah: kotak ikon SVG 42px dengan gradasi halus warna tema, sorot tipis di tepi atas, dan bayangan lembut berwarna tema; judul tebal; deskripsi satu baris berwarna lembut; dan lencana status berbentuk pil di sisi kanan. Hanya ada tiga keadaan teks. Belum terpasang: judul "Install aplikasi", lencana "Install". Sedang diproses: judul "Memasang aplikasi", lencana "Memasang". Sudah terpasang: judul "Sudah terinstall", lencana "Terinstall" disertai ikon centang, item tampak redup dan nonaktif. Dilarang ada lencana atau teks "Petunjuk", "Siap", atau sejenisnya. Gunakan pemisah halus berupa garis gradien tipis, jarak lega berdasarkan skala 4/8px, tipografi konsisten, dan kontras yang cukup. Sesuaikan otomatis dengan tema terang atau gelap website. Hindari warna mencolok, neon, atau dekorasi berlebihan; kemewahan berasal dari proporsi, ruang kosong, lapisan permukaan yang halus, dan detail yang presisi',
       '- Animasi buka dan tutup menu singkat (160 sampai 200ms) memakai transform dan opacity saja, dengan transform-origin di sisi tombol, dan menghormati prefers-reduced-motion.',
       '- Kerapian posisi: panel rata kanan di bawah tombol, lebar maksimal sekitar 340px dan tidak melebihi lebar layar dikurangi margin, tidak terpotong viewport maupun ancestor overflow, z-index jelas, aman di layar 320px sampai desktop, dan mendukung safe-area.',
       '- Perilaku menu: dapat dibuka dan ditutup dengan mouse, sentuhan, dan keyboard; Escape menutup dan mengembalikan fokus ke tombol; klik di luar menu menutupnya; urutan fokus logis; hanya ada satu sumber state, satu pemicu, satu panel, dan satu alur penutupan tanpa listener ganda.',
-      '- Panduan instalasi manual tampil sebagai catatan kecil di dalam panel menu yang sama, bukan modal atau popup terpisah. Jangan menambah banner, toast promosi, dialog otomatis, atau elemen apa pun yang menutupi konten.',
+      '- Dilarang membuat panduan instalasi manual, kotak catatan atau petunjuk, tooltip, modal, popup, banner, atau toast, baik di dalam maupun di luar menu. Menu hanya berisi header, pemisah, dan satu item Install. Satu-satunya teks tambahan yang boleh muncul adalah perubahan singkat satu baris pada deskripsi item Install (misalnya saat pemasangan dibatalkan)',
       '- Jangan mengubah tinggi header, menggeser layout, atau mengubah hierarki navigasi tanpa alasan teknis yang kuat. Pertahankan seluruh item dan fungsi menu lain yang sudah berjalan. Hapus tombol, tautan, atau banner Install lama hanya setelah fungsinya dipindahkan ke menu ini dan terbukti berjalan, lalu rapikan CSS dan JavaScript yang tidak terpakai.',
       '',
       'ATURAN PERILAKU INSTALL DAN DETEKSI TERPASANG (WAJIB)',
       '- Buat satu fungsi isInstalled() sebagai satu-satunya sumber kebenaran status terpasang. Fungsi ini memeriksa secara berlapis: (a) matchMedia untuk display-mode standalone, fullscreen, minimal-ui, dan window-controls-overlay; (b) navigator.standalone untuk iOS; (c) document.referrer berawalan android-app://; (d) navigator.getInstalledRelatedApps() bila tersedia, dibungkus try/catch dan penanganan Promise, yang dapat mengenali aplikasi terpasang walau halaman dibuka di tab browser; (e) penanda localStorage (misalnya pwa-installed) yang ditulis saat event appinstalled atau saat userChoice accepted, dibungkus try/catch.',
       '- Event beforeinstallprompt yang berhasil menyala adalah bukti bahwa aplikasi BELUM terpasang: pada saat itu hapus penanda localStorage yang usang dan tampilkan Install sebagai aktif. Dengan begitu aplikasi yang sudah dihapus dari perangkat dapat dipasang lagi.',
       '- Jalankan ulang pengecekan saat halaman dimuat, pageshow, visibilitychange, appinstalled, perubahan display-mode, dan tepat sebelum prompt() dipanggil. Perbarui tampilan menu dari satu fungsi render yang sama.',
-      '- Jika isInstalled() bernilai benar: item Install wajib dinonaktifkan (atribut disabled dan aria-disabled), judul menjadi "Aplikasi sudah terpasang", lencana menjadi "Terpasang", dan prompt() maupun panduan manual tidak boleh dapat dipicu. Pengguna tidak boleh bisa menginstal lagi aplikasi yang sudah ada di perangkat.',
-      '- Jika isInstalled() bernilai salah: item Install aktif. Bila deferredPrompt tersedia, lencana "Siap" dan klik memanggil prompt() langsung dari klik pengguna; bila belum tersedia, lencana "Petunjuk" dan klik menampilkan panduan manual di dalam panel menu.',
-      '- Gunakan satu listener beforeinstallprompt yang dipasang secara sinkron di skrip paling awal, dengan satu sumber state deferredPrompt untuk seluruh aplikasi dan preventDefault. Kosongkan referensi event sebelum menunggu userChoice, lalu tangani accepted dan dismissed secara aman. Saat accepted, tampilkan "Memasang" dan jangan menyebut berhasil sebelum event appinstalled atau mode standalone terkonfirmasi.',
-      '- iPhone/iPad Safari tidak memiliki beforeinstallprompt dan tidak memiliki API pengecekan terpasang selain mode standalone: tampilkan panduan singkat (ketuk Bagikan, lalu pilih Tambah ke Layar Utama) tanpa error, dan jelaskan keterbatasan deteksi ini secara jujur di ringkasan akhir.',
-      '- Jika prompt belum tersedia pada browser lain, tampilkan status informatif dan panduan yang sesuai, termasuk syarat HTTPS/localhost, manifest valid, dan service worker aktif, tanpa menjanjikan install bisa dilakukan saat itu juga.',
+      '- Jika isInstalled() bernilai benar: item Install wajib dinonaktifkan (atribut disabled dan aria-disabled), judul menjadi "Sudah terinstall", deskripsi "Aplikasi sudah ada di perangkat Anda", lencana "Terinstall", dan prompt() tidak boleh dapat dipicu. Pengguna tidak boleh bisa menginstal lagi aplikasi yang sudah ada di perangkat.',
+      '- Jika isInstalled() bernilai salah: item Install aktif dengan judul "Install aplikasi" dan lencana "Install" (tidak ada lencana lain). Saat diklik: (1) jalankan ulang pengecekan terpasang termasuk getInstalledRelatedApps() dan tunggu hasilnya; bila ternyata sudah terpasang, langsung ubah tampilan menjadi "Sudah terinstall"; (2) bila deferredPrompt tersedia, panggil prompt() langsung dari klik pengguna dan tampilkan "Memasang" hanya selama menunggu userChoice; (3) bila deferredPrompt belum tersedia, JANGAN menampilkan panduan atau catatan; cukup ubah deskripsi satu baris menjadi "Browser sedang menyiapkan pemasangan. Coba lagi sesaat lagi." selama 3 detik, lalu kembalikan ke deskripsi awal',
+      '- Kasus yang wajib benar: aplikasi SUDAH terpasang tetapi halaman dibuka di tab browser (beforeinstallprompt tidak menyala karena sudah terpasang). Pada kasus ini getInstalledRelatedApps() dan penanda localStorage menjadi bukti. Tulis penanda localStorage setiap kali halaman berjalan dalam mode aplikasi (standalone) dan saat appinstalled atau userChoice accepted; hapus penanda hanya ketika beforeinstallprompt menyala. Dengan begitu tab browser biasa langsung menampilkan "Sudah terinstall" setelah aplikasi pernah dipasang atau dibuka dari ikon',
+      '- Gunakan satu listener beforeinstallprompt yang dipasang secara sinkron di skrip paling awal, dengan satu sumber state deferredPrompt untuk seluruh aplikasi dan preventDefault. Kosongkan referensi event sebelum menunggu userChoice, lalu tangani accepted dan dismissed secara aman. Saat accepted, tulis penanda terpasang lalu tampilkan "Sudah terinstall"; saat dismissed, tampilkan sebentar "Pemasangan dibatalkan" pada deskripsi lalu kembali ke "Install aplikasi". Keadaan "Memasang" hanya boleh ada selama prompt berlangsung dan tidak boleh tertinggal permanen',
+      '- iPhone/iPad Safari tidak memiliki beforeinstallprompt dan tidak memiliki API pengecekan terpasang selain mode standalone: item tetap tampil "Install aplikasi" dengan lencana "Install". Saat diketuk, ubah deskripsi item menjadi satu baris "Ketuk Bagikan, lalu Tambah ke Layar Utama" selama 6 detik tanpa kotak catatan atau panel tambahan, dan jelaskan keterbatasan deteksi ini secara jujur di ringkasan akhir.',
+      '- Pada browser lain yang belum menyalakan beforeinstallprompt, perilakunya sama dengan butir (3) di atas dan tanpa panduan. Sebelum menyerahkan hasil, Anda sendiri wajib memastikan syarat installable terpenuhi (HTTPS atau localhost, manifest valid, ikon 192 dan 512 ada, service worker aktif dengan fetch handler) agar beforeinstallprompt dapat menyala; syarat ini diperiksa di kode dan ringkasan akhir, bukan ditampilkan sebagai teks di antarmuka',
       '- Jangan mengklaim kepastian mutlak yang tidak disediakan browser. Laporkan lapisan pengecekan mana yang benar-benar aktif dan hasil uji yang benar-benar dijalankan.',
       '- Pastikan klik item Install tidak menutup menu sebelum aksi atau panduan diproses, dan hindari event bubbling yang memicu penutupan prematur.',
       '',
       'NOTIFIKASI PENGENALAN INSTALL (OPSIONAL DAN RINGKAS)',
-      '- Notifikasi pengenalan Install dinonaktifkan secara default. Jangan membuat banner, toast, snackbar, modal, popup otomatis, atau kotak promosi. Jika benar-benar diperlukan, tampilkan satu petunjuk teks non-intrusif di dalam menu tersebut, tanpa tombol Install kedua.',
+      '- Notifikasi pengenalan Install dinonaktifkan secara default. Jangan membuat banner, toast, snackbar, modal, popup otomatis, kotak promosi, atau teks petunjuk. Tidak ada tombol Install kedua.',
       '- Install hanya berada di menu Pengaturan atau menu tiga titik. Jangan menambahkan lapisan UI sementara yang menutupi atau mengalihkan perhatian dari konten.',
       '- Jangan membuat countdown, garis progres, swipe wajib, atau animasi kompleks yang tidak diperlukan. Prioritaskan perilaku sederhana, konsisten, mudah diuji, dan tidak mengganggu pengguna.',
       '- Jangan munculkan notifikasi jika aplikasi sudah terpasang/berjalan standalone. Jangan mengklaim dukungan install pada browser yang tidak menyediakannya.',
@@ -888,7 +892,7 @@
       '1. Baca seluruh kode website saya dan catat semua file, path, fitur, dan semua elemen Install yang ada',
       '2. Tempatkan satu tindakan Install di menu Pengaturan atau menu tiga titik sesuai urutan aturan; jika keduanya belum ada, buat satu tombol tiga titik di header beserta menunya. Terapkan tampilan yang sangat rapi, profesional, dan mewah, lalu bersihkan seluruh akses Install duplikat tanpa menghapus fungsi instalasi',
       '3. Periksa ulang satu per satu: sintaks, tanda kurung dan kutip, JSON valid, nama variabel, urutan pemuatan skrip, kecocokan semua path, dan tidak ada sisa kode tombol lama',
-      '4. Verifikasi alur: menu dapat dibuka/ditutup dengan mouse, sentuhan, Escape, dan klik di luar; Install bekerja pada browser yang mendukung prompt dan menampilkan panduan manual pada Safari/iOS dan browser lain yang belum mendukung. Verifikasi status terpasang: saat aplikasi berjalan dari ikon terpasang, saat dibuka di tab browser dengan aplikasi sudah terpasang, dan saat belum terpasang; Install harus nonaktif pada dua kondisi pertama dan aktif pada kondisi terakhir. Pastikan tidak ada tombol Install duplikat.',
+      '4. Verifikasi alur: menu dapat dibuka/ditutup dengan mouse, sentuhan, Escape, dan klik di luar; Install memanggil prompt() pada browser yang mendukung dan tidak menampilkan panduan atau catatan apa pun. Verifikasi status terpasang: saat aplikasi berjalan dari ikon terpasang, saat dibuka di tab browser dengan aplikasi sudah terpasang, dan saat belum terpasang; tombol harus bertuliskan "Sudah terinstall" dan nonaktif pada dua kondisi pertama, serta bertuliskan "Install" dan aktif pada kondisi terakhir. Pastikan tidak ada tombol Install duplikat dan tidak ada tulisan "Petunjuk" di mana pun',
       '5. Perbaiki semua temuan, lalu ulangi pemeriksaan sampai seluruh pemeriksaan yang dapat dilakukan lulus. Jangan mengklaim pengujian browser/perangkat telah dilakukan jika memang tidak dijalankan',
       '6. Lakukan audit akhir: konsistensi nama file dan path, validitas JSON, urutan pemuatan skrip, event listener, timer, cleanup, aksesibilitas, responsive layout, keamanan input, dan regresi fitur lama',
       '7. Jika lingkungan memungkinkan, jalankan pemeriksaan sintaks, validasi HTML/JSON, dan uji fungsional pada Chrome. Catat hasil aktual, termasuk yang belum dapat diuji',
@@ -1018,7 +1022,11 @@
     var installLabel = $('appInstallLabel');
     var installDetail = $('appInstallDetail');
     var installState = $('appInstallState');
-    var note = $('appInstallNote');
+    var glyph = $('appInstallGlyph');
+    var DL = '<path d="M12 3v11"/><path d="m7 10 5 5 5-5"/><path d="M5 19h14"/>';
+    var OK = '<path d="m5 12.5 4.5 4.5L19 7.5"/>';
+    var detailTimer = 0;
+    var DETAIL_IDLE = 'Pasang aplikasi ke perangkat Anda';
     if (!trigger || !panel || !window.PWAInstall) return;
 
     function openMenu() {
@@ -1030,31 +1038,30 @@
       trigger.setAttribute('aria-expanded', 'false');
       if (returnFocus) trigger.focus();
     }
+    function setRow(state, label, detail, badge, busy) {
+      installButton.setAttribute('data-state', state);
+      installLabel.textContent = label;
+      installDetail.textContent = detail;
+      installState.textContent = badge;
+      installState.classList.toggle('done', state === 'done');
+      installState.classList.toggle('busy', state === 'busy');
+      glyph.innerHTML = state === 'done' ? OK : DL;
+      installButton.disabled = state !== 'idle';
+      if (state === 'idle') installButton.removeAttribute('aria-disabled');
+      else installButton.setAttribute('aria-disabled', 'true');
+      installButton.setAttribute('aria-busy', busy ? 'true' : 'false');
+    }
     function refreshInstallRow() {
       var api = window.PWAInstall;
-      note.hidden = true;
-      installState.classList.remove('ready', 'done');
-      if (api.isInstalled()) {
-        installLabel.textContent = 'Aplikasi sudah terpasang';
-        installDetail.textContent = 'Aplikasi sudah ada di perangkat Anda';
-        installState.textContent = 'TERPASANG';
-        installState.classList.add('done');
-        installButton.disabled = true;
-        installButton.setAttribute('aria-disabled', 'true');
-      } else if (api.isProcessing()) {
-        installLabel.textContent = 'Memasang aplikasi';
-        installDetail.textContent = 'Menunggu konfirmasi dari perangkat';
-        installState.textContent = 'MEMASANG';
-        installButton.disabled = true;
-        installButton.setAttribute('aria-disabled', 'true');
-      } else {
-        installLabel.textContent = 'Install aplikasi';
-        installDetail.textContent = api.canPrompt() ? 'Pasang aplikasi langsung ke perangkat' : 'Lihat cara memasang aplikasi di perangkat';
-        installState.textContent = api.canPrompt() ? 'SIAP' : 'PETUNJUK';
-        installState.classList.toggle('ready', api.canPrompt());
-        installButton.disabled = false;
-        installButton.removeAttribute('aria-disabled');
-      }
+      clearTimeout(detailTimer);
+      if (api.isInstalled()) setRow('done', 'Sudah terinstall', 'Aplikasi sudah ada di perangkat Anda', 'TERINSTALL', false);
+      else if (api.isProcessing()) setRow('busy', 'Memasang aplikasi', 'Menunggu konfirmasi dari perangkat', 'MEMASANG', true);
+      else setRow('idle', 'Install aplikasi', DETAIL_IDLE, 'INSTALL', false);
+    }
+    function flashDetail(text, ms) {
+      installDetail.textContent = text;
+      clearTimeout(detailTimer);
+      detailTimer = setTimeout(function () { installDetail.textContent = DETAIL_IDLE; }, ms);
     }
     trigger.addEventListener('click', function () {
       if (panel.hidden) openMenu(); else closeMenu(false);
@@ -1068,28 +1075,18 @@
     installButton.addEventListener('click', function () {
       var api = window.PWAInstall;
       if (api.isInstalled()) { refreshInstallRow(); return; }
-      if (api.isIOS) {
-        note.textContent = 'Untuk memasang di iPhone atau iPad: buka menu Bagikan pada Safari, lalu pilih “Tambahkan ke Layar Utama”.';
-        note.hidden = false;
+      if (api.canPrompt()) {
+        setRow('busy', 'Memasang aplikasi', 'Menunggu konfirmasi dari browser', 'MEMASANG', true);
+        api.install().then(function (result) {
+          refreshInstallRow();
+          if (result === 'dismissed') flashDetail('Pemasangan dibatalkan', 3000);
+          else if (result !== 'accepted') flashDetail('Browser sedang menyiapkan pemasangan. Coba lagi sesaat lagi.', 3000);
+        });
         return;
       }
-      if (api.canPrompt()) {
-        installDetail.textContent = 'Menunggu konfirmasi dari browser…';
-        api.install().then(function (result) {
-          if (result === 'accepted') {
-            refreshInstallRow();
-          } else if (result === 'dismissed') {
-            installDetail.textContent = 'Pemasangan dibatalkan. Anda dapat mencoba lagi.';
-            refreshInstallRow();
-          } else {
-            installDetail.textContent = 'Browser belum dapat memulai pemasangan. Coba menu browser.';
-            installState.textContent = 'PETUNJUK';
-          }
-        });
-      } else {
-        note.textContent = 'Opsi pemasangan belum diberikan oleh browser. Pastikan situs dibuka melalui HTTPS dan memenuhi persyaratan PWA. Pada browser yang mendukungnya, buka menu browser lalu pilih “Install app” atau “Tambahkan ke layar utama”.';
-        note.hidden = false;
-      }
+      api.recheck();
+      if (api.isIOS) flashDetail('Ketuk Bagikan, lalu Tambah ke Layar Utama', 6000);
+      else flashDetail('Browser sedang menyiapkan pemasangan. Coba lagi sesaat lagi.', 3000);
     });
     window.addEventListener('pwa-install-state', refreshInstallRow);
     refreshInstallRow();
