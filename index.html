@@ -781,7 +781,7 @@
             <span class="copy-label">Salin prompt</span>
           </button>
         </div>
-        <div class="promptbox" id="output" tabindex="0" aria-label="Isi prompt"></div>
+        <div class="promptbox" id="output" tabindex="0" aria-label="Isi prompt" role="region"></div>
         <p class="p-note" id="footNote"></p>
       </section>
     </div>
@@ -1110,7 +1110,7 @@
       '- Setelah notifikasi hilang, akses Install permanen harus langsung tersedia; jangan sampai halaman kehilangan seluruh cara untuk menginstal aplikasi',
       '- Audit header dan seluruh elemen fixed agar posisi akhir rapi, seimbang, dan tidak menimbulkan ruang kosong atau tabrakan visual',
       '',
-      ''LARANGAN FITUR PERBARUI (WAJIB)',
+      'LARANGAN FITUR PERBARUI (WAJIB)',
       '- Dilarang membuat notifikasi, banner, tombol, atau teks \"Perbarui\", \"Versi baru tersedia\", atau sejenisnya. Yang ada hanya notifikasi Install',
       '- Dilarang membuat kode deteksi pembaruan: updatefound, registration.waiting, postMessage SKIP_WAITING, atau reload pada controllerchange',
       '- Dilarang memuat ulang halaman secara otomatis dan dilarang menghapus data pengguna',
@@ -1236,15 +1236,34 @@
     }, 1800);
   }
   function doCopy() {
+    if (!plainFull) {
+      toast('Prompt belum siap. Silakan coba lagi.');
+      return;
+    }
     function fallback() {
       var t = document.createElement('textarea');
-      t.value = plainFull; t.style.position = 'fixed'; t.style.opacity = '0';
-      document.body.appendChild(t); t.select();
-      try { document.execCommand('copy'); markCopied(); } catch (e) { toast('Gagal menyalin, salin manual dari kotak prompt'); }
+      t.value = plainFull;
+      t.setAttribute('readonly', '');
+      t.setAttribute('aria-hidden', 'true');
+      t.style.position = 'fixed';
+      t.style.left = '-9999px';
+      t.style.top = '0';
+      t.style.opacity = '0';
+      document.body.appendChild(t);
+      t.focus();
+      t.select();
+      t.setSelectionRange(0, t.value.length);
+      var copied = false;
+      try { copied = document.execCommand('copy') === true; } catch (e) { copied = false; }
       document.body.removeChild(t);
+      if (copied) markCopied();
+      else toast('Belum berhasil disalin. Tekan lama teks prompt untuk menyalin secara manual.');
     }
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(plainFull).then(markCopied, fallback);
-    else fallback();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(plainFull).then(markCopied, fallback);
+    } else {
+      fallback();
+    }
   }
   $$('.copy-btn').forEach(function (b) { b.addEventListener('click', doCopy); });
   var revealed = false;
