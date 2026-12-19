@@ -8,7 +8,7 @@
 <meta name="description" content="Buat prompt AI untuk mengubah website Anda menjadi aplikasi PWA yang bisa diinstal.">
 <title>Prompt PWA Studio</title>
 
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -23,13 +23,19 @@
 (function () {
   'use strict';
   var KEY = 'pwa-installed';
+  var PREFIX = 'pwa-';
+  var GUARD = 'pwa-reset-done';
   var TTL = 14 * 24 * 60 * 60 * 1000;
   var GRACE = 60 * 1000;
+  var RECHECK_WAIT = 1500;
   var deferredPrompt = null;
   var relatedSupported = typeof navigator.getInstalledRelatedApps === 'function';
   var relatedChecked = false;
   var relatedInstalled = false;
-  var processing = false;
+  var relatedPending = null;
+  var locked = false;
+  var choosing = false;
+  var staleHandled = false;
 
   function rawFlag() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
   function flagAge() {
@@ -37,30 +43,56 @@
     return t > 1000000000000 ? Date.now() - t : Infinity;
   }
   function readFlag() { return flagAge() < TTL; }
-  function writeFlag(on) { try { if (on) localStorage.setItem(KEY, String(Date.now())); else localStorage.removeItem(KEY); } catch (e) {} }
-  function notify() { window.dispatchEvent(new CustomEvent('pwa-install-state')); }
-  function modeMatch(mode) { try { return !!(window.matchMedia && window.matchMedia('(display-mode: ' + mode + ')').matches); } catch (e) { return false; } }
-
-  /* Pemulihan: hapus sisa status install yang usang (aplikasi sudah dihapus dari perangkat). Data pengguna tidak disentuh. */
-  function clearStaleState() {
-    if (rawFlag() === null) return;
-    writeFlag(false);
+  function writeFlag(on) {
     try {
-      var guard = 'pwa-reset-done';
-      if (sessionStorage.getItem(guard) === '1') return;
-      sessionStorage.setItem(guard, '1');
-    } catch (e) {}
+      if (on) localStorage.setItem(KEY, String(Date.now()));
+      else localStorage.removeItem(KEY);
+    } catch (e) { /* penyimpanan diblokir: deteksi tetap jalan tanpa penanda */ }
+  }
+  function notify() { window.dispatchEvent(new CustomEvent('pwa-install-state')); }
+  function modeMatch(mode) {
+    try { return !!(window.matchMedia && window.matchMedia('(display-mode: ' + mode + ')').matches); } catch (e) { return false; }
+  }
+
+  function sweep(store) {
+    try {
+      var keys = [];
+      for (var i = 0; i < store.length; i++) {
+        var k = store.key(i);
+        if (k && k.indexOf(PREFIX) === 0 && k !== GUARD) keys.push(k);
+      }
+      keys.forEach(function (k) { store.removeItem(k); });
+    } catch (e) { /* penyimpanan diblokir */ }
+  }
+
+  /* Pemulihan: hanya sisa status install (kunci berawalan pwa-). Cookie, sesi, dan data pengguna tidak disentuh. */
+  function clearStaleState() {
+    writeFlag(false);
+    if (staleHandled) return;
+    staleHandled = true;
+    try {
+      if (sessionStorage.getItem(GUARD) === '1') return;
+      sessionStorage.setItem(GUARD, '1');
+    } catch (e) { /* sessionStorage diblokir: penjaga cukup di memori */ }
+    sweep(localStorage);
+    sweep(sessionStorage);
     try {
       if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.getRegistration().then(function (reg) { if (reg) return reg.update(); }).catch(function () {});
+        navigator.serviceWorker.getRegistration().then(function (reg) {
+          if (reg) return reg.update();
+        }).catch(function (error) {
+          console.warn('Pembaruan service worker gagal:', error && error.name);
+        });
       }
-    } catch (e) {}
+    } catch (e) { console.warn('Service worker tidak dapat diakses:', e && e.name); }
   }
 
   function runningAsApp() {
     return modeMatch('standalone') || modeMatch('fullscreen') || modeMatch('minimal-ui') || modeMatch('window-controls-overlay') ||
       navigator.standalone === true || (document.referrer || '').indexOf('android-app://') === 0;
   }
+
+  /* Satu-satunya sumber kebenaran status terpasang. */
   function isInstalled() {
     if (runningAsApp()) return true;
     if (deferredPrompt) return false;
@@ -68,71 +100,99 @@
     if (relatedSupported) return relatedChecked && relatedInstalled;
     return readFlag();
   }
+
   function checkRelated() {
-    if (!relatedSupported) return;
-    try {
-      navigator.getInstalledRelatedApps().then(function (apps) {
-        var found = !!(apps && apps.length);
-        var changed = !relatedChecked || found !== relatedInstalled;
-        relatedChecked = true;
-        relatedInstalled = found;
-        if (!found && !runningAsApp() && flagAge() >= GRACE) clearStaleState();
-        if (changed) notify();
-      }).catch(function () { relatedSupported = false; notify(); });
-    } catch (e) { relatedSupported = false; }
+    if (!relatedSupported) return Promise.resolve();
+    if (relatedPending) return relatedPending;
+    var request;
+    try { request = Promise.resolve(navigator.getInstalledRelatedApps()); }
+    catch (e) { relatedSupported = false; notify(); return Promise.resolve(); }
+    relatedPending = request.then(function (apps) {
+      var found = !!(apps && apps.length);
+      var changed = !relatedChecked || found !== relatedInstalled;
+      relatedChecked = true;
+      relatedInstalled = found;
+      if (!found && !runningAsApp() && rawFlag() !== null && flagAge() >= GRACE) clearStaleState();
+      if (changed) notify();
+    }).catch(function (error) {
+      console.warn('getInstalledRelatedApps gagal:', error && error.name);
+      relatedSupported = false;
+      notify();
+    }).then(function () { relatedPending = null; });
+    return relatedPending;
+  }
+
+  function waitAtMost(promise, ms) {
+    return new Promise(function (resolve) {
+      var timer = setTimeout(resolve, ms);
+      promise.then(function () { clearTimeout(timer); resolve(); }, function () { clearTimeout(timer); resolve(); });
+    });
+  }
+
+  function release(result) { locked = false; choosing = false; notify(); return result; }
+
+  function install() {
+    if (locked) return Promise.resolve('busy');
+    locked = true;
+    return waitAtMost(checkRelated(), RECHECK_WAIT).then(function () {
+      if (isInstalled()) return release('installed');
+      if (!deferredPrompt) return release('manual');
+      var promptEvent = deferredPrompt;
+      deferredPrompt = null;
+      choosing = true;
+      notify();
+      var shown;
+      try { shown = promptEvent.prompt(); } catch (error) { return release('unavailable'); }
+      return Promise.resolve(shown).then(function () { return promptEvent.userChoice; }).then(function (choice) {
+        if (choice && choice.outcome === 'accepted') { writeFlag(true); return release('accepted'); }
+        return release('dismissed');
+      }).catch(function (error) {
+        console.warn('Pemasangan gagal:', error && error.name);
+        return release('unavailable');
+      });
+    });
+  }
+
+  function sync() {
+    if (runningAsApp()) writeFlag(true);
+    checkRelated();
+    notify();
   }
 
   window.PWAInstall = {
     isIOS: /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
-    isStandalone: isInstalled,
     isInstalled: isInstalled,
-    isProcessing: function () { return processing; },
+    isProcessing: function () { return choosing; },
     canPrompt: function () { return !!deferredPrompt && !isInstalled(); },
-    recheck: function () { checkRelated(); notify(); },
-    install: function () {
-      checkRelated();
-      if (isInstalled()) return Promise.resolve('installed');
-      if (!deferredPrompt) return Promise.resolve('manual');
-      var promptEvent = deferredPrompt;
-      deferredPrompt = null;
-      try {
-        var result = promptEvent.prompt();
-        return Promise.resolve(result).then(function () { return promptEvent.userChoice; }).then(function (choice) {
-          if (choice && choice.outcome === 'accepted') { writeFlag(true); processing = false; notify(); return 'accepted'; }
-          return 'dismissed';
-        });
-      } catch (error) { return Promise.resolve('unavailable'); }
-    }
+    recheck: sync,
+    install: install
   };
 
+  /* Listener dipasang sinkron di skrip paling awal; satu kali untuk seumur halaman. */
   window.addEventListener('beforeinstallprompt', function (event) {
     event.preventDefault();
     clearStaleState();
-    writeFlag(false);
     deferredPrompt = event;
     relatedInstalled = false;
-    processing = false;
     notify();
   });
   window.addEventListener('appinstalled', function () {
     deferredPrompt = null;
-    processing = false;
+    choosing = false;
     writeFlag(true);
+    checkRelated();
     notify();
   });
-  window.addEventListener('pageshow', function () { checkRelated(); notify(); });
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) { checkRelated(); notify(); } });
-  if (window.matchMedia) {
-    ['standalone', 'fullscreen', 'minimal-ui', 'window-controls-overlay'].forEach(function (mode) {
-      try {
-        var q = window.matchMedia('(display-mode: ' + mode + ')');
-        if (q.addEventListener) q.addEventListener('change', notify);
-        else if (q.addListener) q.addListener(notify);
-      } catch (e) {}
-    });
-  }
-  if (runningAsApp()) writeFlag(true);
-  checkRelated();
+  window.addEventListener('pageshow', sync);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) sync(); });
+  ['standalone', 'fullscreen', 'minimal-ui', 'window-controls-overlay'].forEach(function (mode) {
+    try {
+      var query = window.matchMedia('(display-mode: ' + mode + ')');
+      if (query.addEventListener) query.addEventListener('change', sync);
+      else if (query.addListener) query.addListener(sync);
+    } catch (e) { /* matchMedia tidak tersedia */ }
+  });
+  sync();
 })();
 </script>
 
@@ -354,7 +414,7 @@
   button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
     outline: 3px solid var(--accent-ring); outline-offset: 3px;
   }
-  .card, .pv-card, .install, .toast { backface-visibility: hidden; }
+  .card, .pv-card, .toast { backface-visibility: hidden; }
   .btn, .btn-line, .sw, .tab, .input { will-change: auto; }
   ::selection { color: var(--ink); background: rgba(29, 63, 191, .16); }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; } }
@@ -403,31 +463,33 @@
 
 
 
-  /* Pusat menu aplikasi: satu pintu masuk untuk instalasi dan opsi utama. */
+  /* Menu aplikasi: satu pintu masuk untuk instalasi. Warna diturunkan dari palet website. */
   .app-menu-wrap { position: relative; flex: 0 0 auto; }
   .app-menu-trigger {
     width: 44px; height: 44px; display: grid; place-items: center;
     border: 1px solid var(--line); border-radius: 14px; color: var(--ink-2);
-    background: linear-gradient(180deg, #fff, var(--sunken)); cursor: pointer;
-    box-shadow: 0 1px 2px rgba(12,20,36,.06);
-    transition: background .18s ease, border-color .18s ease, transform .18s ease, box-shadow .18s ease;
+    background: var(--surface); cursor: pointer;
+    transition: background var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);
   }
-  .app-menu-trigger:hover { border-color: var(--line-2); box-shadow: 0 4px 14px rgba(12,20,36,.10); }
+  .app-menu-trigger:hover { border-color: var(--line-2); background: var(--sunken); }
   .app-menu-trigger[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
   .app-menu-trigger:active { transform: scale(.96); }
   .app-menu-trigger:focus-visible, .app-menu-item:focus-visible { outline: 3px solid var(--accent-ring); outline-offset: 2px; }
   .app-menu-trigger svg { width: 21px; height: 21px; fill: currentColor; }
   .app-menu-panel {
     position: absolute; z-index: 80; top: calc(100% + 12px); right: 0;
-    width: min(344px, calc(100vw - 28px)); padding: 14px; overflow: hidden;
-    border: 1px solid rgba(12,20,36,.09); border-radius: 22px;
-    background: linear-gradient(180deg, #ffffff 0%, #f6f8fd 100%);
-    box-shadow: 0 1px 0 rgba(255,255,255,.95) inset, 0 2px 6px rgba(12,20,36,.05), 0 30px 64px -16px rgba(12,20,36,.30);
-    transform-origin: top right; animation: menuIn .18s cubic-bezier(.2,.8,.2,1);
+    width: min(340px, calc(100vw - 2 * var(--pad))); padding: 14px;
+    border: 1px solid var(--line); border-radius: 20px; background: var(--surface);
+    box-shadow: 0 2px 6px rgba(12,20,36,.05), 0 30px 64px -16px rgba(12,20,36,.30);
+    box-shadow: 0 2px 6px color-mix(in srgb, var(--ink) 5%, transparent), 0 30px 64px -16px color-mix(in srgb, var(--ink) 30%, transparent);
+    transform-origin: top right; opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(-6px) scale(.97);
+    transition: opacity var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard), visibility 0s linear var(--motion-fast);
+  }
+  .app-menu-panel[data-open="true"] {
+    opacity: 1; visibility: visible; pointer-events: auto; transform: none;
+    transition-delay: 0s;
   }
   .app-menu-panel::before { content: ""; position: absolute; left: 22px; right: 22px; top: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--accent), transparent); opacity: .45; }
-  @keyframes menuIn { from { opacity: 0; transform: translateY(-6px) scale(.97); } to { opacity: 1; transform: none; } }
-  .app-menu-panel[hidden] { display: none !important; }
   .app-menu-head { display: flex; align-items: center; gap: 12px; padding: 4px 4px 14px; }
   .app-menu-appicon { width: 44px; height: 44px; flex: 0 0 44px; display: grid; place-items: center; border-radius: 14px; border: 1px solid var(--line); background: var(--sunken); }
   .app-menu-appicon svg { width: 28px; height: 28px; }
@@ -435,39 +497,46 @@
   .app-menu-subtitle { margin: 3px 0 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
   .app-menu-divider { height: 1px; margin: 0 0 12px; background: linear-gradient(90deg, transparent, var(--line-2), transparent); }
   .app-menu-item {
-    --tint: color-mix(in srgb, var(--accent) 14%, transparent);
-    --tint-line: color-mix(in srgb, var(--accent) 32%, transparent);
-    width: 100%; min-height: 72px; padding: 12px 14px 12px 12px; display: flex; align-items: center; gap: 14px;
-    border: 1px solid var(--line); border-radius: 16px; color: var(--ink); text-align: left; cursor: pointer;
-    background: var(--surface); box-shadow: 0 1px 2px rgba(12,20,36,.04);
-    transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease, opacity .16s ease;
+    --tint: rgba(29,63,191,.16); --tint-line: rgba(29,63,191,.35);
+    --tint: color-mix(in srgb, var(--accent) 16%, transparent);
+    --tint-line: color-mix(in srgb, var(--accent) 35%, transparent);
+    --lift: rgba(29,63,191,.35); --lift: color-mix(in srgb, var(--accent) 35%, transparent);
+    width: 100%; min-height: 72px; padding: 12px 14px; display: flex; align-items: center; gap: 14px;
+    border: 1px solid var(--line); border-radius: 16px; color: var(--ink); font-family: inherit; text-align: left; cursor: pointer;
+    background: var(--surface);
+    transition: transform var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), opacity var(--motion-fast) var(--ease-standard);
   }
-  .app-menu-item:hover:not(:disabled) { border-color: var(--tint-line); box-shadow: 0 10px 24px -12px rgba(29,63,191,.35); transform: translateY(-1px); }
+  .app-menu-item:hover:not(:disabled) { border-color: var(--tint-line); box-shadow: 0 10px 24px -12px var(--lift); transform: translateY(-1px); }
   .app-menu-item:active:not(:disabled) { transform: scale(.985); }
-  .app-menu-item:disabled { cursor: default; box-shadow: none; }
-  .app-menu-item[data-state="busy"] { opacity: .62; }
-  .app-menu-item[data-state="done"] { --tint: rgba(22,128,82,.12); --tint-line: rgba(22,128,82,.34); background: var(--sunken); border-color: transparent; }
+  .app-menu-item:disabled { cursor: default; }
+  .app-menu-item[data-state="busy"] { opacity: .6; }
+  .app-menu-item[data-state="done"] {
+    --tint: rgba(19,122,58,.14); --tint-line: rgba(19,122,58,.34);
+    --tint: color-mix(in srgb, var(--ok) 14%, transparent); --tint-line: color-mix(in srgb, var(--ok) 34%, transparent);
+    background: transparent; border-color: transparent; box-shadow: none; transform: none;
+  }
   .app-menu-icon {
     width: 44px; height: 44px; flex: 0 0 44px; display: grid; place-items: center; border-radius: 14px;
     color: var(--accent); background: var(--tint); border: 1px solid var(--tint-line);
   }
-  .app-menu-item[data-state="done"] .app-menu-icon, .app-menu-item[data-state="done"] .app-menu-state { color: #168052; }
+  .app-menu-item[data-state="done"] .app-menu-icon, .app-menu-item[data-state="done"] .app-menu-state { color: var(--ok); }
   .app-menu-icon svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
   .app-menu-copy { min-width: 0; flex: 1; }
   .app-menu-label { display: block; font-size: 14px; font-weight: 750; line-height: 1.35; letter-spacing: -.005em; }
   .app-menu-detail { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; line-height: 1.45; }
   .app-menu-state {
     flex: 0 0 auto; padding: 5px 11px; border-radius: 999px; color: var(--accent); background: var(--tint);
-    border: 1px solid var(--tint-line); font-size: 11px; font-weight: 750; letter-spacing: .02em;
+    border: 1px solid var(--tint-line); font-size: 11px; font-weight: 750; letter-spacing: .02em; white-space: nowrap;
   }
   @media (max-width: 520px) {
     .bar-in { gap: 10px; }
     .brand { min-width: 0; }
     .brand-s { max-width: 210px; }
     .privacy { display: none; }
-    .app-menu-panel { right: -2px; }
   }
-  @media (prefers-reduced-motion: reduce) { .app-menu-trigger, .app-menu-item { transition: none; } .app-menu-panel { animation: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    .app-menu-trigger, .app-menu-item, .app-menu-panel { transition: none; }
+  }
 
 </style>
 </head>
@@ -492,16 +561,16 @@
       Diproses di perangkat Anda
     </div>
     <div class="app-menu-wrap" id="appMenuWrap">
-      <button type="button" class="app-menu-trigger" id="appMenuTrigger" aria-label="Buka menu aplikasi" aria-haspopup="true" aria-expanded="false" aria-controls="appMenuPanel">
+      <button type="button" class="app-menu-trigger" id="appMenuTrigger" aria-label="Buka menu aplikasi" aria-haspopup="dialog" aria-expanded="false" aria-controls="appMenuPanel">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
       </button>
-      <div class="app-menu-panel" id="appMenuPanel" role="dialog" aria-label="Menu aplikasi" hidden>
+      <div class="app-menu-panel" id="appMenuPanel" role="dialog" aria-label="Menu aplikasi" data-open="false">
         <div class="app-menu-head"><span class="app-menu-appicon" aria-hidden="true"><svg viewBox="0 0 34 34"><rect width="34" height="34" rx="9" style="fill:var(--accent)"/><rect x="11" y="6.5" width="12" height="21" rx="3.2" fill="none" stroke-width="2" style="stroke:var(--on-accent)"/><path d="M17 12v6.5M14 15.8l3 3 3-3" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--on-accent)"/></svg></span><span><p class="app-menu-title">Prompt PWA Studio</p><p class="app-menu-subtitle">Pengaturan aplikasi</p></span></div>
         <div class="app-menu-divider"></div>
         <button type="button" class="app-menu-item" id="appInstallAction">
-          <span class="app-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" id="appInstallGlyph"><path d="M12 3v11"/><path d="m7 10 5 5 5-5"/><path d="M5 19h14"/></svg></span>
+          <span class="app-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><g id="appInstallGlyphDl"><path d="M12 3v11"/><path d="m7 10 5 5 5-5"/><path d="M5 19h14"/></g><g id="appInstallGlyphOk" style="display:none"><path d="m5 12.5 4.5 4.5L19 7.5"/></g></svg></span>
           <span class="app-menu-copy"><span class="app-menu-label" id="appInstallLabel">Install aplikasi</span><span class="app-menu-detail" id="appInstallDetail">Pasang di perangkat ini</span></span>
-          <span class="app-menu-state" id="appInstallState">INSTALL</span>
+          <span class="app-menu-state" id="appInstallState">Install</span>
         </button>
       </div>
     </div>
@@ -1004,36 +1073,42 @@
 
   /* ---------- Menu aplikasi dan instalasi PWA ---------- */
   (function setupAppMenu() {
+    var wrap = $('appMenuWrap');
     var trigger = $('appMenuTrigger');
     var panel = $('appMenuPanel');
     var installButton = $('appInstallAction');
     var installLabel = $('appInstallLabel');
     var installDetail = $('appInstallDetail');
     var installState = $('appInstallState');
-    var glyph = $('appInstallGlyph');
-    var DL = '<path d="M12 3v11"/><path d="m7 10 5 5 5-5"/><path d="M5 19h14"/>';
-    var OK = '<path d="m5 12.5 4.5 4.5L19 7.5"/>';
+    var glyphDownload = $('appInstallGlyphDl');
+    var glyphDone = $('appInstallGlyphOk');
     var detailTimer = 0;
     var DETAIL_IDLE = 'Pasang di perangkat ini';
-    if (!trigger || !panel || !window.PWAInstall) return;
+    var DETAIL_WAIT = 'Browser sedang menyiapkan pemasangan. Coba lagi sesaat lagi.';
+    var DETAIL_IOS = 'Ketuk Bagikan, lalu Tambah ke Layar Utama';
+    if (!wrap || !trigger || !panel || !installButton || !installLabel || !installDetail || !installState || !glyphDownload || !glyphDone || !window.PWAInstall) return;
 
+    function isOpen() { return panel.getAttribute('data-open') === 'true'; }
     function openMenu() {
-      panel.hidden = false;
+      panel.setAttribute('data-open', 'true');
       trigger.setAttribute('aria-expanded', 'true');
     }
     function closeMenu(returnFocus) {
-      panel.hidden = true;
+      panel.setAttribute('data-open', 'false');
       trigger.setAttribute('aria-expanded', 'false');
       if (returnFocus) trigger.focus();
+    }
+    function insideMenu(event) {
+      if (typeof event.composedPath === 'function') return event.composedPath().indexOf(wrap) !== -1;
+      return !!(event.target && event.target.closest && event.target.closest('#appMenuWrap'));
     }
     function setRow(state, label, detail, badge, busy) {
       installButton.setAttribute('data-state', state);
       installLabel.textContent = label;
       installDetail.textContent = detail;
       installState.textContent = badge;
-      installState.classList.toggle('done', state === 'done');
-      installState.classList.toggle('busy', state === 'busy');
-      glyph.innerHTML = state === 'done' ? OK : DL;
+      glyphDownload.style.display = state === 'done' ? 'none' : '';
+      glyphDone.style.display = state === 'done' ? '' : 'none';
       installButton.disabled = state !== 'idle';
       if (state === 'idle') installButton.removeAttribute('aria-disabled');
       else installButton.setAttribute('aria-disabled', 'true');
@@ -1051,32 +1126,32 @@
       clearTimeout(detailTimer);
       detailTimer = setTimeout(function () { installDetail.textContent = DETAIL_IDLE; }, ms);
     }
+
     trigger.addEventListener('click', function () {
-      if (panel.hidden) openMenu(); else closeMenu(false);
+      if (isOpen()) closeMenu(false); else openMenu();
     });
     document.addEventListener('click', function (event) {
-      if (!panel.hidden && !event.target.closest('#appMenuWrap')) closeMenu(false);
+      if (isOpen() && !insideMenu(event)) closeMenu(false);
+    });
+    document.addEventListener('focusin', function (event) {
+      if (isOpen() && !insideMenu(event)) closeMenu(false);
     });
     document.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape' && !panel.hidden) { event.preventDefault(); closeMenu(true); }
+      if (event.key === 'Escape' && isOpen()) { event.preventDefault(); closeMenu(true); }
     });
     installButton.addEventListener('click', function () {
       var api = window.PWAInstall;
-      if (api.isInstalled()) { refreshInstallRow(); return; }
-      if (api.canPrompt()) {
-        setRow('busy', 'Memasang aplikasi', 'Menunggu konfirmasi', 'Memasang', true);
-        api.install().then(function (result) {
-          refreshInstallRow();
-          if (result === 'dismissed') flashDetail('Pemasangan dibatalkan', 3000);
-          else if (result !== 'accepted') flashDetail('Browser sedang menyiapkan pemasangan. Coba lagi sesaat lagi.', 3000);
-        });
-        return;
-      }
-      api.recheck();
-      if (api.isIOS) flashDetail('Ketuk Bagikan, lalu Tambah ke Layar Utama', 6000);
-      else flashDetail('Browser sedang menyiapkan pemasangan. Coba lagi sesaat lagi.', 3000);
+      if (installButton.disabled) return;
+      api.install().then(function (result) {
+        refreshInstallRow();
+        if (result === 'dismissed') flashDetail('Pemasangan dibatalkan', 3000);
+        else if (result === 'manual' || result === 'unavailable') {
+          if (api.isIOS) flashDetail(DETAIL_IOS, 6000); else flashDetail(DETAIL_WAIT, 3000);
+        }
+      });
     });
     window.addEventListener('pwa-install-state', refreshInstallRow);
+    window.addEventListener('pagehide', function () { clearTimeout(detailTimer); });
     refreshInstallRow();
   })();
 
