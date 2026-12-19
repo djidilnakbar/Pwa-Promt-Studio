@@ -1,1024 +1,2046 @@
 <!DOCTYPE html>
-<html lang="id">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="light">
-<meta name="theme-color" content="#ffffff">
-<meta name="description" content="Buat prompt AI untuk mengubah website Anda menjadi aplikasi PWA yang bisa diinstal.">
-<title>Prompt PWA Studio</title>
 
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<html lang="id">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+
+<script src="js/pwa-install.js?v=1.7.77"></script>
+
+<meta name="theme-color" content="#075e54">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Prompt PWA">
+<meta name="apple-mobile-web-app-title" content="obrolan-apps">
+<meta name="description" content="Chat App: aplikasi obrolan yang cepat, ringkas, dan rapi.">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 
-
-<script>
-(function () {
-  'use strict';
-  var deferredPrompt = null;
-  var standalone = !!((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true);
-  window.PWAInstall = {
-    isIOS: /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
-    isStandalone: function () { return standalone; },
-    canPrompt: function () { return !!deferredPrompt; },
-    install: function () {
-      if (standalone) return Promise.resolve('installed');
-      if (!deferredPrompt) return Promise.resolve('manual');
-      var promptEvent = deferredPrompt;
-      deferredPrompt = null;
-      try {
-        var result = promptEvent.prompt();
-        return Promise.resolve(result).then(function () { return promptEvent.userChoice; }).then(function (choice) {
-          return choice && choice.outcome === 'accepted' ? 'accepted' : 'dismissed';
-        });
-      } catch (error) { return Promise.resolve('unavailable'); }
-    }
-  };
-  window.addEventListener('beforeinstallprompt', function (event) {
-    event.preventDefault();
-    deferredPrompt = event;
-    window.dispatchEvent(new CustomEvent('pwa-install-state'));
-  });
-  window.addEventListener('appinstalled', function () {
-    deferredPrompt = null;
-    standalone = true;
-    window.dispatchEvent(new CustomEvent('pwa-install-state'));
-  });
-  if (window.matchMedia) {
-    var displayQuery = window.matchMedia('(display-mode: standalone)');
-    var updateDisplay = function () { standalone = displayQuery.matches || navigator.standalone === true; window.dispatchEvent(new CustomEvent('pwa-install-state')); };
-    if (displayQuery.addEventListener) displayQuery.addEventListener('change', updateDisplay);
-    else if (displayQuery.addListener) displayQuery.addListener(updateDisplay);
-  }
-})();
-</script>
-
+<title>Chat App</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 
-<style>
-  :root {
-    --bg: #f1f3f8;
-    --surface: #ffffff;
-    --sunken: #f5f7fb;
-    --ink: #0c1424;
-    --ink-2: #3d4963;
-    --muted: #5b6781;
-    --line: #e1e5ee;
-    --line-2: #cbd2e0;
-    --accent: #1d3fbf;
-    --on-accent: #ffffff;
-    --accent-soft: #e9eefc;
-    --accent-ring: rgba(29, 63, 191, .24);
-    --accent-deep: #14297a;
-    --danger: #b42318;
-    --danger-soft: #fdecea;
-    --ok: #137a3a;
-    --warn: #8a5300;
-    --r-lg: 16px;
-    --r-md: 11px;
-    --font: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-    --bar-h: 60px;
-    --pad: 24px;
-    --ease-standard: cubic-bezier(.2, .8, .2, 1);
-    --ease-enter: cubic-bezier(.22, 1, .36, 1);
-    --motion-fast: 180ms;
-    --motion-normal: 240ms;
-  }
-  *, *::before, *::after { box-sizing: border-box; }
-  * { margin: 0; padding: 0; }
-  html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--bar-h) + 16px); scroll-behavior: smooth; }
-  @media (prefers-reduced-motion: reduce) {
-    html { scroll-behavior: auto; }
-  }
-  body {
-    font-family: var(--font); font-size: 15px; line-height: 1.6; color: var(--ink);
-    background: var(--bg); -webkit-font-smoothing: antialiased; min-height: 100vh; min-height: 100dvh; overflow-x: hidden;
-  }
-  button, input { font-family: inherit; font-size: inherit; color: inherit; }
-  button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
-  [hidden] { display: none !important; }
-  :focus-visible { outline: 3px solid var(--accent-ring); outline-offset: 2px; }
-  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; display: block; }
+<link rel="stylesheet" href="css/base.css?v=1.7.76">
 
-  /* ---------- Bilah atas ---------- */
-  .bar {
-    position: sticky; top: 0; z-index: 40; background: rgba(255, 255, 255, .94);
-    -webkit-backdrop-filter: saturate(160%) blur(12px); backdrop-filter: saturate(160%) blur(12px);
-    border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top, 0px);
-  }
-  .bar-in { height: var(--bar-h); max-width: 1120px; margin: 0 auto; padding: 0 var(--pad); display: flex; align-items: center; gap: 12px; }
-  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; margin-right: auto; }
-  .brand svg { width: 36px; height: 36px; display: block; flex-shrink: 0; }
-  .brand-n { font-weight: 800; font-size: 16px; letter-spacing: -0.02em; line-height: 1.2; white-space: nowrap; }
-  .brand-s { font-size: 12.5px; color: var(--muted); line-height: 1.2; white-space: nowrap; margin-top: 1px; }
-  .privacy { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px 0 10px; border-radius: 16px; background: var(--sunken); border: 1px solid var(--line); font-size: 12.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
-  .privacy .i { width: 15px; height: 15px; color: var(--ok); }
+<link rel="stylesheet" href="css/chat-video.css?v=1.7.76">
+<link rel="stylesheet" href="css/youtube.css?v=1.7.76">
+<link rel="stylesheet" href="css/gemini.css?v=1.7.76">
+<link rel="stylesheet" href="css/auth.css?v=1.7.76">
 
-  /* ---------- Tombol ---------- */
-  .btn, .btn-line {
-    display: inline-flex; align-items: center; justify-content: center; gap: 9px; height: 46px; padding: 0 20px;
-    border-radius: var(--r-md); font-weight: 700; font-size: 14.5px; letter-spacing: -0.005em; white-space: nowrap; border: 1px solid transparent;
-    transition: background var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);
-  }
-  .btn { background: var(--accent); color: var(--on-accent); box-shadow: 0 1px 0 rgba(255, 255, 255, .18) inset, 0 1px 2px rgba(13, 30, 100, .3); }
-  .btn:hover { background: #1a37a6; }
-  .btn:active, .btn-line:active { transform: translateY(1px) scale(.99); }
-  .btn.done { background: var(--ok); }
-  .btn-line { background: var(--surface); border-color: var(--line-2); color: var(--ink); }
-  .btn-line:hover { background: var(--sunken); border-color: #aeb8cd; }
-  .btn-line .i { color: var(--accent); }
-  .btn-sm { height: 38px; padding: 0 14px; font-size: 13.5px; }
-
-  /* ---------- Rangka ---------- */
-  .shell { max-width: 1120px; margin: 0 auto; padding: 28px var(--pad) 48px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
-  @media (min-width: 1000px) { .shell { grid-template-columns: minmax(0, 1fr) 328px; gap: 28px; padding-top: 36px; } }
-
-  /* Navigasi tab disembunyikan, perpindahan lewat tombol */
-  .side { display: none !important; }
-
-  /* ---------- Utama ---------- */
-  main { min-width: 0; }
-  .head { margin-bottom: 22px; }
-  .head h1 { font-size: 26px; line-height: 1.2; font-weight: 800; letter-spacing: -0.03em; text-wrap: balance; }
-  .head p { margin-top: 8px; color: var(--ink-2); max-width: 58ch; font-size: 15px; }
-  @media (min-width: 900px) { .head h1 { font-size: 32px; } }
-  .back-top { margin-bottom: 18px; padding-left: 12px; }
-
-  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 24px; }
-  .card + .card { margin-top: 16px; }
-  /* Halaman data: satu lembar dengan bagian bernomor */
-  #panel-data .card { border-radius: var(--r-lg); margin: 0; }
-  #panel-data .card + .card { border-top: 0; }
-  #panel-data .head + .card { border-radius: var(--r-lg) var(--r-lg) 0 0; }
-  #panel-data .card:last-of-type { border-radius: 0 0 var(--r-lg) var(--r-lg); }
-  #panel-data { counter-reset: sec; }
-  .card-h { display: flex; align-items: center; gap: 12px; font-size: 17px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; }
-  #panel-data .card-h::before {
-    counter-increment: sec; content: counter(sec); width: 28px; height: 28px; border-radius: 9px; background: var(--ink); color: #fff;
-    display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; flex-shrink: 0;
-  }
-  .card-p { color: var(--muted); font-size: 14px; margin: 4px 0 20px 40px; }
-  @media (max-width: 560px) { .card { padding: 20px 16px; } .card-p { margin-left: 0; } }
-
-  .grid2 { display: grid; grid-template-columns: 1fr; gap: 18px; }
-  @media (min-width: 760px) { .grid2 { grid-template-columns: 1fr 1fr; gap: 20px; } }
-  label.lb { display: block; font-size: 13px; font-weight: 700; margin-bottom: 8px; color: var(--ink); }
-  .input {
-    width: 100%; height: 50px; padding: 0 14px; font-size: 16px; font-weight: 500; background: var(--surface); border: 1px solid var(--line-2);
-    border-radius: var(--r-md); outline: none; transition: border-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard), background var(--motion-fast) var(--ease-standard);
-  }
-  .input::placeholder { color: #8c97b0; font-weight: 400; }
-  .input:hover { border-color: #aeb8cd; }
-  .input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-ring); }
-
-  .swatches { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-  .sw {
-    display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px 0 8px; background: var(--surface);
-    border: 1px solid var(--line-2); border-radius: 19px; color: var(--ink-2); font-size: 13px; font-weight: 700;
-    transition: border-color var(--motion-fast) var(--ease-standard), background var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);
-  }
-  .sw:hover { border-color: #aeb8cd; background: var(--sunken); }
-  .sw svg { width: 22px; height: 22px; display: block; flex-shrink: 0; }
-  .sw .tk { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
-  .sw.active { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); box-shadow: 0 0 0 3px var(--accent-ring); }
-  .sw.active .tk { opacity: 1; }
-
-  /* Aksi bawah (menempel di ponsel) */
-  .actions { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-top: 20px; }
-  .actions .btn { min-width: 240px; }
-  @media (max-width: 999px) {
-    /* Tetap di alur dokumen: bilah aksi tidak boleh menutupi teks/konten saat scroll. */
-    .actions {
-      position: static;
-      inset: auto;
-      z-index: auto;
-      margin: 20px 0 0;
-      padding: 0 0 calc(16px + env(safe-area-inset-bottom, 0px));
-      background: transparent;
-      -webkit-backdrop-filter: none;
-      backdrop-filter: none;
-      border-top: 0;
-    }
-    .actions .btn { width: 100%; min-width: 0; }
-  }
-
-  /* Prompt */
-  .gate { text-align: center; padding: 40px 24px 36px; }
-  .gate-art { width: 64px; height: 64px; display: block; margin: 0 auto 16px; }
-  .gate-p { color: var(--ink-2); font-size: 14.5px; max-width: 44ch; margin: 8px auto 22px; }
-  .gate .card-h { justify-content: center; }
-  #promptView { padding: 0; }
-  .p-bar {
-    position: sticky; top: calc(var(--bar-h) + env(safe-area-inset-top, 0px)); z-index: 20; background: var(--surface);
-    border-radius: var(--r-lg) var(--r-lg) 0 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 16px;
-    border-bottom: 1px solid var(--line);
-  }
-  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
-  .chip { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px 0 10px; border-radius: 15px; background: var(--sunken); border: 1px solid var(--line); color: var(--ink-2); font-size: 12.5px; font-weight: 700; }
-  .chip .i { width: 14px; height: 14px; color: var(--accent); }
-  .promptbox {
-    margin: 16px; background: #0e1729; color: #dbe3f5; border-radius: 12px; padding: 20px 22px;
-    font-family: var(--mono); font-size: 13px; line-height: 1.85; white-space: pre-wrap; word-break: break-word;
-    max-height: min(64vh, 620px); overflow: auto;
-  }
-  .promptbox .k { color: #9db6ff; font-weight: 500; }
-  .promptbox .p { background: #f6d77a; color: #3d2a00; padding: 1px 6px; border-radius: 4px; font-weight: 500; }
-  .p-note { font-size: 13px; color: var(--muted); padding: 0 16px 16px; }
-  @media (max-width: 560px) {
-    .promptbox { margin: 12px; padding: 16px; font-size: 12.5px; }
-    .p-bar { padding: 12px; }
-    .p-bar .chips { display: none; }
-    .p-bar .btn { width: 100%; }
-  }
-
-  /* ---------- Pratinjau ---------- */
-  .preview { display: none; }
-  @media (min-width: 1000px) { .preview { display: block; position: sticky; top: calc(var(--bar-h) + 36px); } }
-  .pv-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 18px 18px 18px; }
-  .pv-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
-  .pv-t { font-weight: 800; font-size: 14px; letter-spacing: -0.01em; }
-  .pv-s { font-size: 12.5px; font-weight: 600; color: var(--muted); }
-  .stage { background: radial-gradient(circle at 50% 45%, var(--accent-soft) 0%, rgba(233, 238, 252, 0) 70%); padding: 8px 0 4px; }
-  .stage svg { display: block; width: 100%; max-width: 224px; margin: 0 auto; height: auto; overflow: visible; }
-  .stage text { font-family: var(--font); }
-  .checks { list-style: none; margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; display: grid; }
-  .checks li { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 10px; padding: 8px 0; font-size: 13px; }
-  .checks .ck-l { font-weight: 700; }
-  .checks .ck-v { color: var(--muted); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ck { width: 20px; height: 20px; display: block; }
-  .ck circle { fill: none; stroke: var(--line-2); stroke-width: 1.6; transition: fill .15s, stroke .15s; }
-  .ck path { fill: none; stroke: var(--on-accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transition: opacity .15s; }
-  .checks li.done .ck circle { fill: var(--accent); stroke: var(--accent); }
-  .checks li.done .ck path { opacity: 1; }
-  .preview .btn { width: 100%; margin-top: 12px; }
-
-  /* ---------- Toast dan dialog ---------- */
-  .toast {
-    position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 12px); z-index: 60;
-    display: flex; align-items: center; gap: 10px; background: var(--ink); color: #fff; padding: 12px 18px; border-radius: 12px;
-    font-size: 14px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s; max-width: calc(100vw - 32px);
-  }
-  .toast.show { opacity: 1; transform: translate(-50%, 0); }
-  .toast .i { color: #6ee7a0; }
-  @media (min-width: 1000px) { .toast { bottom: 28px; } }
-
-  /* ---------- Penyempurnaan interaksi dan rendering ---------- */
-  button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
-  button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
-    outline: 3px solid var(--accent-ring); outline-offset: 3px;
-  }
-  .card, .pv-card, .install, .toast { backface-visibility: hidden; }
-  .btn, .btn-line, .sw, .tab, .input { will-change: auto; }
-  ::selection { color: var(--ink); background: rgba(29, 63, 191, .16); }
-  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; } }
-  @media (max-width: 640px) {
-    :root { --pad: 16px; --bar-h: 56px; }
-    .privacy, .brand-s { display: none; }
-    .shell { padding-top: 20px; }
-    .head h1 { font-size: 24px; }
-  }
-
-  /* ---------- Perlindungan teks dan area gulir ---------- */
-  html, body { min-width: 0; }
-  body { padding-bottom: env(safe-area-inset-bottom, 0px); }
-  main, .shell, .card, #promptView { min-width: 0; }
-  .head h1, .head p, .card-h, .card-p, label, .inst-t, .inst-d {
-    overflow-wrap: anywhere;
-    word-break: normal;
-  }
-  .promptbox {
-    max-width: calc(100% - 32px);
-    max-height: min(72dvh, 720px);
-    overflow: auto;
-    overscroll-behavior: contain;
-    -webkit-overflow-scrolling: touch;
-    padding-bottom: max(22px, env(safe-area-inset-bottom, 0px));
-    scrollbar-gutter: stable;
-  }
-  .promptbox, .promptbox * {
-    box-sizing: border-box;
-  }
-  .p-bar { scroll-margin-top: calc(var(--bar-h) + env(safe-area-inset-top, 0px) + 12px); }
-  button, .btn, .btn-line { max-width: 100%; }
-  @media (max-width: 560px) {
-    .shell { padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px)); }
-    .promptbox {
-      width: auto;
-      max-width: none;
-      margin: 12px;
-      padding: 16px 14px calc(20px + env(safe-area-inset-bottom, 0px));
-      font-size: 12.5px;
-      line-height: 1.9;
-      overflow-wrap: anywhere;
-    }
-    .actions { margin-top: 18px; }
-  }
-
-
-
-  /* Pusat menu aplikasi: satu pintu masuk untuk instalasi dan opsi utama. */
-  .app-menu-wrap { position: relative; flex: 0 0 auto; }
-  .app-menu-trigger {
-    width: 44px; height: 44px; display: grid; place-items: center;
-    border: 1px solid var(--line); border-radius: 13px; color: var(--ink-2);
-    background: var(--surface); cursor: pointer; transition: background .16s ease, border-color .16s ease, transform .16s ease;
-  }
-  .app-menu-trigger:hover { background: var(--sunken); border-color: var(--line-2); }
-  .app-menu-trigger:active { transform: scale(.97); }
-  .app-menu-trigger:focus-visible, .app-menu-item:focus-visible { outline: 3px solid var(--accent-ring); outline-offset: 2px; }
-  .app-menu-trigger svg { width: 21px; height: 21px; fill: currentColor; }
-  .app-menu-panel {
-    position: absolute; z-index: 80; top: calc(100% + 10px); right: 0;
-    width: min(326px, calc(100vw - 28px)); padding: 10px;
-    border: 1px solid var(--line); border-radius: 18px; background: var(--surface);
-    box-shadow: 0 18px 48px rgba(12,20,36,.17); transform-origin: top right;
-  }
-  .app-menu-panel[hidden] { display: none !important; }
-  .app-menu-head { padding: 9px 10px 11px; }
-  .app-menu-title { margin: 0; color: var(--ink); font-size: 14px; font-weight: 800; }
-  .app-menu-subtitle { margin: 3px 0 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
-  .app-menu-divider { height: 1px; margin: 5px 2px 8px; background: var(--line); }
-  .app-menu-item {
-    width: 100%; min-height: 58px; padding: 9px 10px; display: flex; align-items: center; gap: 11px;
-    border: 0; border-radius: 12px; color: var(--ink); background: transparent; text-align: left; cursor: pointer;
-  }
-  .app-menu-item:hover { background: var(--sunken); }
-  .app-menu-item:disabled { cursor: default; opacity: .72; }
-  .app-menu-icon { width: 36px; height: 36px; flex: 0 0 36px; display: grid; place-items: center; border-radius: 11px; color: var(--accent); background: var(--accent-soft); }
-  .app-menu-icon svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  .app-menu-copy { min-width: 0; flex: 1; }
-  .app-menu-label { display: block; font-size: 13px; font-weight: 750; line-height: 1.35; }
-  .app-menu-detail { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; line-height: 1.4; }
-  .app-menu-state { flex: 0 0 auto; color: var(--muted); font-size: 10px; font-weight: 750; }
-  .app-menu-state.ready { color: #16834b; }
-  .app-menu-note { margin: 8px 8px 4px; padding: 10px 11px; border-radius: 11px; color: var(--ink-2); background: var(--sunken); font-size: 11px; line-height: 1.5; }
-  @media (max-width: 520px) {
-    .bar-in { gap: 10px; }
-    .brand { min-width: 0; }
-    .brand-s { max-width: 210px; }
-    .privacy { display: none; }
-    .app-menu-panel { right: -2px; }
-  }
-  @media (prefers-reduced-motion: reduce) { .app-menu-trigger { transition: none; } }
-
-</style>
+<script src="js/youtube-gate.js?v=1.7.76"></script>
+<script src="js/gemini-gate.js?v=1.7.76"></script>
 </head>
+
 <body>
 
-<header class="bar">
-  <div class="bar-in">
-    <div class="brand">
-      <svg viewBox="0 0 34 34" aria-hidden="true">
-        <rect width="34" height="34" rx="9" style="fill:var(--accent)"/>
-        <rect x="11" y="6.5" width="12" height="21" rx="3.2" fill="none" stroke-width="2" style="stroke:var(--on-accent)"/>
-        <path d="M17 12v6.5M14 15.8l3 3 3-3" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--on-accent)"/>
-        <path d="M15.2 23.6h3.6" fill="none" stroke-width="2" stroke-linecap="round" style="stroke:var(--on-accent)"/>
-      </svg>
-      <div>
-        <div class="brand-n">Prompt PWA Studio</div>
-        <div class="brand-s">Ubah website menjadi aplikasi yang bisa diinstal</div>
+
+
+<div id="loginScreen" style="display:none">
+  <div class="login-box">
+    <svg class="login-logo" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#075e54" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+    </svg>
+    <div class="login-brand">Chat App</div>
+    <h2 id="loginTitle">Masuk ke Akun</h2>
+    <p class="subtitle" id="loginSubtitle">Silakan masukkan username dan password Anda untuk masuk.</p>
+
+    <div class="auth-tabs" id="authTabs" role="tablist">
+      <button type="button" class="auth-tab active" id="tabLogin" role="tab" aria-selected="true">Masuk</button>
+      <button type="button" class="auth-tab" id="tabRegister" role="tab" aria-selected="false">Daftar</button>
+    </div>
+
+    <div id="loginNameWrap" style="display:none">
+      <label for="loginNameInput">Nama</label>
+      <input type="text" id="loginNameInput" maxlength="12" placeholder="Masukkan nama..." autocomplete="off" autocapitalize="words" enterkeyhint="next">
+      <div class="field-msg" id="loginNameMsg" role="alert" aria-live="assertive"></div>
+    </div>
+
+    <label for="usernameInput">Username</label>
+    <input type="text" id="usernameInput" maxlength="20" placeholder="Masukkan username..." autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next">
+    <div class="field-msg" id="loginUserMsg" role="alert" aria-live="assertive"></div>
+    <div class="hint" id="loginHint" style="display:none"></div>
+    <div class="uname-status" id="unameStatus" aria-live="polite"></div>
+
+    <div id="loginIdWrap" style="display:none">
+      <label for="loginIdInput">ID akun</label>
+      <input type="text" id="loginIdInput" maxlength="20" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Masukkan ID..." autocomplete="off">
+      <div class="field-msg" id="loginIdMsg" role="alert" aria-live="assertive"></div>
+      <div class="hint">Akun ini dibuat sebelum fitur password tersedia. Masukkan ID akun untuk verifikasi, kemudian buat password baru.</div>
+    </div>
+
+    <div id="loginPwWrap">
+      <label for="loginPwInput">Password</label>
+      <div class="pw-field">
+        <input type="password" id="loginPwInput" maxlength="6" inputmode="numeric" pattern="[0-9]*" placeholder="Masukkan password..." autocomplete="off" enterkeyhint="done" >
+        <button type="button" class="pw-eye" data-target="loginPwInput" aria-label="Tampilkan atau sembunyikan password"><svg class="eye-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg><svg class="eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg></button>
+      </div>
+      <div class="field-msg" id="loginPwMsg" role="alert" aria-live="assertive"></div>
+    </div>
+    <div id="loginPw2Wrap" style="display:none">
+      <label for="loginPw2Input">Konfirmasi password</label>
+      <div class="pw-field">
+        <input type="password" id="loginPw2Input" maxlength="6" inputmode="numeric" pattern="[0-9]*" placeholder="Konfirmasi password..." autocomplete="off" enterkeyhint="done" >
+        <button type="button" class="pw-eye" data-target="loginPw2Input" aria-label="Tampilkan atau sembunyikan password"><svg class="eye-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg><svg class="eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg></button>
+      </div>
+      <div class="field-msg" id="loginPw2Msg" role="alert" aria-live="assertive"></div>
+      <div class="hint">Password terdiri atas tepat 6 angka. Simpan dengan baik; password dapat diubah kapan saja melalui menu Setelan.</div>
+    </div>
+
+    <button id="loginBtn" type="button">
+      <svg class="btn-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.2-8.55"/></svg>
+      <span class="btn-label">Masuk</span>
+      <svg class="btn-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+    </button>
+    <div class="auth-alert" id="loginAlert" role="alert" style="display:none">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <span id="loginAlertText"></span>
+    </div>
+    <div class="app-credit"><span class="app-credit-line" aria-hidden="true"></span><span class="app-credit-text">by : <strong>iD1L</strong></span><span class="app-credit-line" aria-hidden="true"></span></div>
+  </div>
+</div>
+
+<div id="app">
+
+  <div class="main-container">
+
+    <div class="tab-content">
+
+      <div class="tab-pane active" id="paneChats">
+
+        <div class="pane-head"><h1>Chat</h1></div>
+
+        <div class="search-bar">
+
+          <div class="search-input-wrap">
+
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+
+              <circle cx="11" cy="11" r="8"/>
+
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+
+            </svg>
+
+            <input type="text" id="searchChats" placeholder="Cari percakapan">
+
+          </div>
+
+        </div>
+
+        <div class="chat-list" id="chatList"></div>
+
+        <button class="gm-fab" id="gmFab" type="button" title="Tanya Gemini" aria-label="Buka Gemini AI"></button>
+
+        <button class="fab" id="newChatFab" title="Tambah kontak">
+
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+
+            <line x1="12" y1="5" x2="12" y2="19"/>
+
+            <line x1="5" y1="12" x2="19" y2="12"/>
+
+          </svg>
+
+        </button>
+
+      </div>
+
+
+
+      <div class="tab-pane" id="paneContacts">
+
+        <div class="pane-head"><h1>Kontak</h1></div>
+
+        <div class="search-bar">
+
+          <div class="search-input-wrap">
+
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+
+              <circle cx="11" cy="11" r="8"/>
+
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+
+            </svg>
+
+            <input type="text" id="searchContacts" placeholder="Cari kontak">
+
+          </div>
+
+        </div>
+
+        <div class="contact-list" id="contactList"></div>
+
+        <button class="fab" id="newContactFab" type="button" title="Tambah kontak" aria-label="Tambah kontak">
+
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+
+            <line x1="12" y1="5" x2="12" y2="19"/>
+
+            <line x1="5" y1="12" x2="19" y2="12"/>
+
+          </svg>
+
+        </button>
+
+      </div>
+
+
+
+      <div class="tab-pane" id="paneYoutube">
+        <div class="pane-head"><h1>YouTube</h1><div class="yt-head-actions"><button type="button" class="yt-icon-btn yt-refresh-btn" id="ytRefresh" aria-label="Segarkan video" title="Segarkan video"></button><button type="button" class="yt-icon-btn yt-admin-btn" id="ytAdminBtn" hidden aria-label="Pengaturan API key" title="Pengaturan API key (admin)"></button></div></div>
+        <div class="yt-top">
+          <div class="yt-search" id="ytSearchBox">
+            <span id="ytSearchIcon" style="display:inline-flex"></span>
+            <input type="text" id="ytInput" placeholder="Cari video" autocomplete="off" enterkeyhint="search">
+            <button type="button" class="yt-icon-btn yt-clear" id="ytClear" aria-label="Hapus"></button>
+            <button type="button" class="yt-icon-btn yt-go" id="ytGo" aria-label="Cari"></button>
+          </div>
+        </div>
+        <div class="yt-scroll" id="ytScroll">
+          <div id="ytList"><div class="yt-state"><div class="yt-state-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/></svg></div><h3>YouTube</h3><p>Buka tab ini untuk melihat video populer.</p></div></div>
+          <div id="ytMoreWrap"></div>
+        </div>
+      </div>
+
+      <div class="tab-pane" id="paneSettings">
+
+        <div class="pane-head"><h1>Setelan</h1></div>
+
+        <div class="settings-pane">
+
+          <div class="profile-card">
+
+            <div class="avatar-edit" id="settingsAvatarWrap" title="Ganti foto profil">
+
+              <div class="avatar-lg" id="settingsAvatar">?</div>
+
+              <span class="avatar-edit-badge">
+
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+
+                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+
+                  <circle cx="12" cy="13" r="4"/>
+
+                </svg>
+
+              </span>
+
+            </div>
+
+            <input type="file" id="photoInput" accept="image/*" hidden>
+
+            <h3 id="settingsName" style="cursor:pointer;">User</h3>
+
+            <p id="settingsSub">Akun Anda</p>
+
+            <div class="status-tag">online</div>
+
+          </div>
+
+
+
+          <div class="set-tabs" id="setTabs" role="tablist" aria-label="Kategori setelan">
+            <button type="button" class="set-tab active" role="tab" data-sec="secAkun" aria-selected="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              <span>Akun</span>
+            </button>
+            <button type="button" class="set-tab" role="tab" data-sec="secPrivasi" aria-selected="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              <span>Privasi</span>
+            </button>
+            <button type="button" class="set-tab" role="tab" data-sec="secLainnya" aria-selected="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
+              <span>Lainnya</span>
+            </button>
+          </div>
+
+          <div class="settings-list">
+<div class="set-sec active" id="secAkun">
+<div class="set-title">Informasi Akun</div>
+<div class="settings-group">
+
+            <div class="settings-item" id="settingsIdRow">
+
+              <div class="settings-icon">
+
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+
+                  <rect x="3" y="4" width="18" height="16" rx="2"/>
+
+                  <circle cx="9" cy="10" r="2"/>
+
+                  <path d="M15 8h4M15 12h4M15 16h4M6 18a3 3 0 0 1 6 0"/>
+
+                </svg>
+
+              </div>
+
+              <div class="settings-body">
+
+                <h4>ID Saya</h4>
+
+                <p id="settingsMyIdText">-</p>
+
+              </div>
+
+              <button id="copyIdBtn" title="Salin ID" style="background:transparent;border:none;color:#54656f;cursor:pointer;padding:8px;display:flex;">
+
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
+
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+
+                </svg>
+
+              </button>
+
+            </div>
+
+
+
+            <div class="settings-item" id="settingsUsernameRow">
+
+              <div class="settings-icon">
+
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.92 7.94"/></svg>
+
+              </div>
+
+              <div class="settings-body">
+
+                <h4>Username</h4>
+
+                <p id="settingsUsernameText">-</p>
+
+              </div>
+
+              <span title="Ubah username" style="color:#54656f;display:flex;padding:8px;">
+
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+
+              </span>
+
+            </div>
+
+            <div class="settings-item" id="settingsPasswordRow">
+              <div class="settings-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              </div>
+              <div class="settings-body">
+                <h4>Password</h4>
+              </div>
+              <span title="Ubah password" style="color:#54656f;display:flex;padding:8px;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+              </span>
+            </div>
+            </div>
+</div>
+<div class="set-sec" id="secPrivasi">
+<div class="set-title">Privasi &amp; Kontak</div>
+<div class="settings-group">
+<div class="settings-item" id="shareMyContact">
+
+              <div class="settings-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></div>
+
+              <div class="settings-body">
+
+                <h4>Bagikan Kontak Saya</h4>
+
+                <p>Kontak dapat menambahkan Anda melalui tautan</p>
+
+              </div>
+
+            </div>
+
+
+
+            <div class="settings-item" id="blockedListBtn">
+
+              <div class="settings-icon">
+
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+
+                  <circle cx="12" cy="12" r="10"/>
+
+                  <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>
+
+                </svg>
+
+              </div>
+
+              <div class="settings-body">
+
+                <h4>Kontak Diblokir</h4>
+
+                <p id="blockedCountText">0 kontak</p>
+
+              </div>
+
+            </div>
+
+
+
+            </div>
+
+
+
+                        </div>
+<div class="set-sec" id="secLainnya">
+<div class="set-title">Preferensi</div>
+<div class="settings-group">
+            <div class="settings-item" id="notifSettings">
+              <div class="settings-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              </div>
+              <div class="settings-body">
+                <h4>Notifikasi</h4>
+                <p id="notifStatusText">Belum aktif. Ketuk untuk mengaktifkan.</p>
+              </div>
+            </div>
+            <div class="settings-item pwa-install-row" id="pwaInstallRow" role="button" tabindex="0" aria-label="Instal Obrolan-apps" aria-describedby="pwaInstallStatus" aria-disabled="false">
+              <div class="settings-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 3v12"/>
+                  <path d="m7 10 5 5 5-5"/>
+                  <path d="M5 20h14"/>
+                </svg>
+              </div>
+              <div class="settings-body">
+                <h4>Install aplikasi</h4>
+                <p id="pwaInstallStatus" aria-live="polite">Memeriksa opsi instalasi...</p>
+              </div>
+            </div>
+            
+            </div>
+            </div>
+<div class="yt-admin-only" id="setYtAdmin">
+<div class="set-title">Admin YouTube</div>
+<div class="settings-group">
+            <div class="settings-item" id="setYtRow">
+              <div class="settings-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="3.5"/><path d="M10 9.5v5l4.5-2.5z"/></svg>
+              </div>
+              <div class="settings-body">
+                <h4 id="setYtTitle">Layanan YouTube</h4>
+                <p id="setYtState">Aktif untuk semua pengguna</p>
+              </div>
+              <button type="button" class="yt-sw" id="setYtSw" role="switch" aria-checked="true" aria-labelledby="setYtTitle"></button>
+            </div>
+            <div class="settings-item" id="setYtKeys">
+              <div class="settings-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L21 2"/><path d="M17 6l3 3"/><path d="M14 9l2 2"/></svg>
+              </div>
+              <div class="settings-body">
+                <h4>Kelola API key</h4>
+                <p>Daftar kunci, kunci utama, dan penambahan kunci</p>
+              </div>
+            </div>
+</div>
+</div>
+<div class="gm-admin-only" id="setGmAdmin">
+<div class="set-title">Admin Gemini</div>
+<div class="settings-group">
+            <div class="settings-item" id="setGmRow">
+              <div class="settings-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c.6 4.6 4.4 8.4 9 9-4.6.6-8.4 4.4-9 9-.6-4.6-4.4-8.4-9-9 4.6-.6 8.4-4.4 9-9z"/></svg>
+              </div>
+              <div class="settings-body">
+                <h4 id="setGmTitle">Layanan Gemini</h4>
+                <p id="setGmState">Aktif untuk semua pengguna</p>
+              </div>
+              <button type="button" class="yt-sw" id="setGmSw" role="switch" aria-checked="true" aria-labelledby="setGmTitle"></button>
+            </div>
+            <div class="settings-item" id="setGmKeys">
+              <div class="settings-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L21 2"/><path d="M17 6l3 3"/><path d="M14 9l2 2"/></svg>
+              </div>
+              <div class="settings-body">
+                <h4>Kelola API key Gemini</h4>
+                <p>Model, daftar kunci, dan penambahan kunci</p>
+              </div>
+            </div>
+</div>
+</div>
+<div class="set-title">Sesi &amp; Akun</div>
+<div class="settings-group">
+<div class="settings-item" id="logoutOthersSettings">
+              <div class="settings-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="14" height="11" rx="2"/><path d="M6 19h6"/><rect x="18" y="8" width="4" height="12" rx="1.5"/></svg>
+              </div>
+              <div class="settings-body">
+                <h4>Keluar dari Semua Perangkat Lain</h4>
+                <p>Perangkat ini tetap masuk</p>
+              </div>
+            </div>
+
+            <div class="settings-item danger" id="logoutSettings">
+
+              <div class="settings-icon">
+
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+
+                  <polyline points="16 17 21 12 16 7"/>
+
+                  <line x1="21" y1="12" x2="9" y2="12"/>
+
+                </svg>
+
+              </div>
+
+              <div class="settings-body">
+
+                <h4>Keluar</h4>
+
+                <p>Keluar dari akun Anda</p>
+
+              </div>
+
+            </div>
+            <div class="settings-item danger" id="deleteAccountSettings">
+              <div class="settings-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+              </div>
+              <div class="settings-body">
+                <h4>Hapus Akun Permanen</h4>
+                <p>Hapus akun dan seluruh data Anda dari server</p>
+              </div>
+            </div>
+</div>
+
+            </div>
+
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+
+
+    <div class="app-credit app-credit-bar"><span class="app-credit-line" aria-hidden="true"></span><span class="app-credit-text">by : <strong>iD1L</strong></span><span class="app-credit-line" aria-hidden="true"></span></div>
+
+    <div class="bottom-tabs" id="bottomTabs">
+
+      <button class="bottom-tab active" data-pane="paneChats">
+
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+
+          <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+
+        </svg>
+
+        Chat
+
+      </button>
+
+      <button class="bottom-tab" data-pane="paneContacts">
+
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+
+          <circle cx="9" cy="7" r="4"/>
+
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+
+          <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+
+        </svg>
+
+        Kontak
+
+      </button>
+
+      
+
+      <button class="bottom-tab" data-pane="paneYoutube">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="M10 9.2v5.6l4.8-2.8z" fill="currentColor"/></svg>
+        YouTube
+      </button>
+
+      <button class="bottom-tab" data-pane="paneSettings">
+
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+
+          <circle cx="12" cy="12" r="3"/>
+
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+
+        </svg>
+
+        Setelan
+
+      </button>
+
+    </div>
+
+  </div>
+
+
+
+    <div id="archivedView" aria-label="Diarsipkan">
+    <div class="arch-head">
+      <button class="arch-icon-btn" id="archBack" title="Kembali" aria-label="Kembali"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg></button>
+      <h2>Diarsipkan</h2>
+      <button class="arch-icon-btn" id="archMoreBtn" title="Opsi lain" aria-label="Opsi lain"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg></button>
+      <div id="archMore"><button id="archUnarchiveAll">Keluarkan semua dari arsip</button></div>
+    </div>
+    <div id="archivedList"></div>
+  </div>
+
+  <div class="chat-view" id="chatView">
+
+    <div class="chat-header" id="chatHeader">
+
+      <div class="header-normal">
+
+        <button id="backBtn" title="Kembali" style="background:transparent;border:none;color:#fff;cursor:pointer;padding:8px;display:flex;">
+
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+
+            <line x1="19" y1="12" x2="5" y2="12"/>
+
+            <polyline points="12 19 5 12 12 5"/>
+
+          </svg>
+
+        </button>
+
+        <div class="avatar-md" id="chatAvatar" style="cursor:pointer;" title="Ubah nama kontak">?</div>
+
+        <div class="header-info">
+
+          <h3 id="chatName">-</h3>
+
+          <p id="chatStatus">online</p>
+
+        </div>
+
+      </div>
+
+
+
+      <div class="header-selecting">
+
+        <button id="cancelSelectBtn" title="Batal" style="background:transparent;border:none;color:#fff;cursor:pointer;padding:8px;display:flex;">
+
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+
+            <line x1="19" y1="12" x2="5" y2="12"/>
+
+            <polyline points="12 19 5 12 12 5"/>
+
+          </svg>
+
+        </button>
+
+        <div class="header-info">
+
+          <h3 id="selectCount">1 dipilih</h3>
+
+          <p>Ketuk untuk membatalkan pilihan</p>
+
+        </div>
+
+        <button id="deleteSelectedBtn" title="Hapus" style="background:transparent;border:none;color:#fff;cursor:pointer;padding:8px;display:flex;">
+
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+
+            <polyline points="3 6 5 6 21 6"/>
+
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+
+            <line x1="10" y1="11" x2="10" y2="17"/>
+
+            <line x1="14" y1="11" x2="14" y2="17"/>
+
+          </svg>
+
+        </button>
+
+      </div>
+
+    </div>
+
+
+
+    <div class="blocked-banner" id="blockedBanner">
+
+      Anda memblokir kontak ini. Buka blokir kontak untuk mengirim pesan.
+
+    </div>
+
+
+
+    <div class="messages" id="messages"></div>
+
+
+
+    <div class="reply-preview" id="replyPreview">
+
+      <div class="reply-preview-body">
+
+        <span class="reply-preview-name" id="replyPreviewName">-</span>
+
+        <span class="reply-preview-text" id="replyPreviewText">-</span>
+
+      </div>
+
+      <button class="reply-close-btn" id="replyCloseBtn" title="Batal balas">
+
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+
+          <line x1="18" y1="6" x2="6" y2="18"/>
+
+          <line x1="6" y1="6" x2="18" y2="18"/>
+
+        </svg>
+
+      </button>
+
+    </div>
+
+
+
+    <div class="input-bar">
+
+      <button class="attach-btn" id="attachBtn" title="Kirim foto" aria-label="Kirim foto" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <rect x="3" y="3.5" width="18" height="17" rx="3"/>
+          <circle cx="8.5" cy="8.5" r="1.5"/>
+          <path d="m4.5 17 5-5 3.2 3.2 2.3-2.3 4.5 4.6"/>
+        </svg>
+      </button>
+
+      <input type="file" id="fileInput" accept="image/*" hidden>
+
+
+
+      <div class="input-field" id="inputField">
+
+        <textarea id="msgInput" class="msg-input" rows="1" placeholder="Ketik pesan" autocomplete="off" autocapitalize="sentences" autocorrect="on" spellcheck="true" enterkeyhint="send" aria-label="Ketik pesan"></textarea>
+
+      </div>
+
+
+
+      <div class="recording-state" id="recordingState">
+
+        <button class="cancel-rec-btn" id="cancelRecBtn" title="Batal" type="button">
+
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+
+            <polyline points="3 6 5 6 21 6"/>
+
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+
+          </svg>
+
+        </button>
+
+        <span class="rec-dot"></span>
+
+        <span class="rec-time" id="recTime">0:00</span>
+
+        <div class="rec-wave" id="recWave"></div>
+
+        <button class="send-rec-btn" id="sendRecBtn" title="Kirim" type="button">
+
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+
+            <line x1="22" y1="2" x2="11" y2="13"/>
+
+            <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+
+          </svg>
+
+        </button>
+
+      </div>
+
+
+
+      <button class="action-btn" id="micBtn" title="Rekam suara" type="button">
+
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+
+          <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+
+          <line x1="12" y1="19" x2="12" y2="23"/>
+
+          <line x1="8" y1="23" x2="16" y2="23"/>
+
+        </svg>
+
+      </button>
+
+      <button class="action-btn" id="sendBtn" aria-label="Kirim" type="button">
+
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+
+          <line x1="22" y1="2" x2="11" y2="13"/>
+
+          <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+
+        </svg>
+
+      </button>
+
+    </div>
+
+  </div>
+
+</div>
+
+
+
+<div class="modal-overlay" id="myIdModal">
+
+  <div class="modal-box">
+
+    <div class="modal-header">
+
+      <span>Akun Berhasil Dibuat</span>
+
+      <button class="close-x" id="closeMyIdModal">
+
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+
+          <line x1="18" y1="6" x2="6" y2="18"/>
+
+          <line x1="6" y1="6" x2="18" y2="18"/>
+
+        </svg>
+
+      </button>
+
+    </div>
+
+    <div class="modal-body">
+
+      <p style="color:#54656f; font-size:14px; line-height:1.5; margin-bottom:6px;">
+
+        Akun Anda telah aktif dan dilindungi password. Berikut adalah <b>ID unik</b> akun Anda:
+
+      </p>
+
+      <div class="my-id-box">
+
+        <div class="label">ID Anda</div>
+
+        <div class="id-row">
+
+          <div class="id-value" id="myIdValue">-</div>
+
+          <button class="copy-btn" id="copyMyIdBtn">
+
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+
+            </svg>
+
+            Salin
+
+          </button>
+
+        </div>
+
+      </div>
+
+      <div class="modal-hint" style="margin-top:14px;">
+
+        Bagikan ID atau username Anda kepada rekan agar dapat menambahkan Anda sebagai kontak. <b>Jangan pernah membagikan password Anda kepada siapa pun.</b>
+
+      </div>
+
+    </div>
+
+    <div class="modal-actions">
+
+      <button class="btn-primary" id="okMyIdModal">Mengerti</button>
+
+    </div>
+
+  </div>
+
+</div>
+
+
+
+<div class="modal-overlay" id="addContactModal">
+  <div class="modal-box ac-box" role="dialog" aria-modal="true" aria-labelledby="acTitle">
+    <div class="modal-header ac-header">
+      <div class="mh-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg></div>
+      <div class="mh-text"><div class="mh-title" id="acTitle">Tambah Kontak</div><div class="mh-sub">Simpan kontak dengan username atau ID</div></div>
+      <button class="close-x" id="closeAddContact" aria-label="Tutup">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body ac-body">
+      <div class="ac-field">
+        <label for="contactAliasInput">Nama kontak</label>
+        <div class="ac-input">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <input type="text" id="contactAliasInput" maxlength="30" autocomplete="off" autocapitalize="words" enterkeyhint="next" placeholder="Masukkan nama kontak...">
+        </div>
+      </div>
+
+      <div class="ac-field">
+        <label for="contactUsernameInput">Username teman</label>
+        <div class="ac-input">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.92 7.94"/></svg>
+          <input type="text" id="contactUsernameInput" maxlength="20" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="Masukkan username...">
+        </div>
+      </div>
+
+      <div class="ac-field">
+        <label for="contactIdInput">ID teman (opsional)</label>
+        <div class="ac-input">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/></svg>
+          <input type="text" id="contactIdInput" maxlength="20" autocapitalize="characters" autocorrect="off" spellcheck="false" autocomplete="off" enterkeyhint="done" placeholder="Masukkan ID...">
+        </div>
+      </div>
+
+      <div class="modal-hint ac-hint">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        <span>Isi salah satu: <b>username</b> atau <b>ID</b> teman. Keduanya tersedia di menu <b>Setelan</b> milik teman Anda. Nama kontak dapat diubah kapan saja.</span>
       </div>
     </div>
-    <div class="privacy">
-      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
-      Diproses di perangkat Anda
+    <div class="modal-actions ac-actions">
+      <button class="btn-cancel" id="cancelAddContact">Batal</button>
+      <button class="btn-primary" id="confirmAddContact">Tambah</button>
     </div>
-    <div class="app-menu-wrap" id="appMenuWrap">
-      <button type="button" class="app-menu-trigger" id="appMenuTrigger" aria-label="Buka menu aplikasi" aria-haspopup="true" aria-expanded="false" aria-controls="appMenuPanel">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+  </div>
+</div>
+
+<div class="modal-overlay" id="editUsernameModal">
+
+  <div class="modal-box">
+
+    <div class="modal-header">
+
+      <span>Ubah Username</span>
+
+      <button class="close-x" id="closeEditUsername">
+
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+
+          <line x1="18" y1="6" x2="6" y2="18"/>
+
+          <line x1="6" y1="6" x2="18" y2="18"/>
+
+        </svg>
+
       </button>
-      <div class="app-menu-panel" id="appMenuPanel" role="dialog" aria-label="Menu aplikasi" hidden>
-        <div class="app-menu-head"><p class="app-menu-title">Menu aplikasi</p><p class="app-menu-subtitle">Akses instalasi dan informasi aplikasi di satu tempat.</p></div>
-        <div class="app-menu-divider"></div>
-        <button type="button" class="app-menu-item" id="appInstallAction">
-          <span class="app-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v11"/><path d="m7 10 5 5 5-5"/><path d="M5 19h14"/></svg></span>
-          <span class="app-menu-copy"><span class="app-menu-label" id="appInstallLabel">Install aplikasi</span><span class="app-menu-detail" id="appInstallDetail">Tambahkan aplikasi ke perangkat Anda</span></span>
-          <span class="app-menu-state" id="appInstallState">INSTALL</span>
+
+    </div>
+
+    <div class="modal-body">
+
+      <label for="editUsernameInput">Username baru</label>
+
+      <input type="text" id="editUsernameInput" maxlength="20" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Masukkan username...">
+
+      <div class="modal-hint">
+
+        Gunakan 3–20 karakter: huruf kecil, angka, titik, atau garis bawah, dengan minimal satu huruf. Username lama akan dilepas dan dapat digunakan oleh pengguna lain.
+
+      </div>
+
+    </div>
+
+    <div class="modal-actions">
+
+      <button class="btn-cancel" id="cancelEditUsername">Batal</button>
+
+      <button class="btn-primary" id="confirmEditUsername">Simpan</button>
+
+    </div>
+
+  </div>
+
+</div>
+
+<div class="modal-overlay" id="changePwModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span>Ubah Password</span>
+      <button class="close-x" id="closeChangePw" type="button" aria-label="Tutup"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="modal-body auth-modal-body">
+      <label for="cpOld">Password saat ini</label>
+      <div class="pw-field">
+        <input type="password" id="cpOld" maxlength="6" inputmode="numeric" pattern="[0-9]*" placeholder="Masukkan password saat ini..." autocomplete="off" enterkeyhint="done" >
+        <button type="button" class="pw-eye" data-target="cpOld" aria-label="Tampilkan atau sembunyikan password"><svg class="eye-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg><svg class="eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg></button>
+      </div>
+      <label for="cpNew">Password baru</label>
+      <div class="pw-field">
+        <input type="password" id="cpNew" maxlength="6" inputmode="numeric" pattern="[0-9]*" placeholder="Masukkan password baru..." autocomplete="off" enterkeyhint="done" >
+        <button type="button" class="pw-eye" data-target="cpNew" aria-label="Tampilkan atau sembunyikan password"><svg class="eye-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg><svg class="eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg></button>
+      </div>
+      <label for="cpNew2">Konfirmasi password baru</label>
+      <div class="pw-field">
+        <input type="password" id="cpNew2" maxlength="6" inputmode="numeric" pattern="[0-9]*" placeholder="Konfirmasi password baru..." autocomplete="off" enterkeyhint="done" >
+        <button type="button" class="pw-eye" data-target="cpNew2" aria-label="Tampilkan atau sembunyikan password"><svg class="eye-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg><svg class="eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg></button>
+      </div>
+      <div class="auth-alert" id="cpAlert" role="alert" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg><span id="cpAlertText"></span></div>
+      <div class="modal-hint">Setelah password diubah, perangkat lain yang sedang masuk dengan akun ini akan keluar otomatis dan perlu memasukkan password baru.</div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" id="cancelChangePw" type="button">Batal</button>
+      <button class="btn-primary" id="confirmChangePw" type="button">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="pwGateModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span>Buat Password Akun</span>
+    </div>
+    <div class="modal-body auth-modal-body">
+      <div class="gate-lock">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      </div>
+      <p class="gate-text">Untuk keamanan, setiap akun kini wajib dilindungi password 6 angka. Buat password Anda untuk melanjutkan menggunakan aplikasi.</p>
+      <label for="pgNew">Password baru</label>
+      <div class="pw-field">
+        <input type="password" id="pgNew" maxlength="6" placeholder="Masukkan password baru..." autocomplete="off" enterkeyhint="done" >
+        <button type="button" class="pw-eye" data-target="pgNew" aria-label="Tampilkan atau sembunyikan password"><svg class="eye-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg><svg class="eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg></button>
+      </div>
+      <label for="pgNew2">Konfirmasi password</label>
+      <div class="pw-field">
+        <input type="password" id="pgNew2" maxlength="6" placeholder="Konfirmasi password..." autocomplete="off" enterkeyhint="done" >
+        <button type="button" class="pw-eye" data-target="pgNew2" aria-label="Tampilkan atau sembunyikan password"><svg class="eye-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg><svg class="eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg></button>
+      </div>
+      <div class="auth-alert" id="pgAlert" role="alert" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg><span id="pgAlertText"></span></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-primary" id="confirmGatePw" type="button">Simpan Password</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="editNameModal">
+
+  <div class="modal-box">
+
+    <div class="modal-header">
+
+      <span>Ubah Nama</span>
+
+      <button class="close-x" id="closeEditName">
+
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+
+          <line x1="18" y1="6" x2="6" y2="18"/>
+
+          <line x1="6" y1="6" x2="18" y2="18"/>
+
+        </svg>
+
+      </button>
+
+    </div>
+
+    <div class="modal-body">
+
+      <label for="editNameInput">Nama baru</label>
+
+      <input type="text" id="editNameInput" maxlength="12" autocomplete="off">
+
+      <div class="modal-hint">
+
+        Perubahan nama tampilan akan berlaku untuk semua kontak Anda.
+
+      </div>
+
+    </div>
+
+    <div class="modal-actions">
+
+      <button class="btn-cancel" id="cancelEditName">Batal</button>
+
+      <button class="btn-primary" id="confirmEditName">Simpan</button>
+
+    </div>
+
+  </div>
+
+</div>
+
+
+
+<div class="modal-overlay" id="editContactModal">
+
+  <div class="modal-box">
+
+    <div class="modal-header">
+
+      <span>Ubah Nama Kontak</span>
+
+      <button class="close-x" id="closeEditContact">
+
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+
+          <line x1="18" y1="6" x2="6" y2="18"/>
+
+          <line x1="6" y1="6" x2="18" y2="18"/>
+
+        </svg>
+
+      </button>
+
+    </div>
+
+    <div class="modal-body">
+
+      <label for="editContactInput">Nama kontak</label>
+
+      <input type="text" id="editContactInput" maxlength="30" autocomplete="off">
+
+      <div class="modal-hint">ID: <b id="editContactId">-</b></div>
+
+      <button class="btn-delete-contact" id="deleteContactBtn" type="button">
+
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+
+          <polyline points="3 6 5 6 21 6"/>
+
+          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+
+          <line x1="10" y1="11" x2="10" y2="17"/>
+
+          <line x1="14" y1="11" x2="14" y2="17"/>
+
+        </svg>
+
+        Hapus kontak permanen
+
+      </button>
+
+    </div>
+
+    <div class="modal-actions">
+
+      <button class="btn-cancel" id="cancelEditContact">Batal</button>
+
+      <button class="btn-primary" id="confirmEditContact">Simpan</button>
+
+    </div>
+
+  </div>
+
+</div>
+
+
+
+<div id="newMenu">
+
+  <div class="chat-menu-box">
+
+    <div class="chat-menu-header">
+
+      <div class="chat-menu-title">Tambah baru</div>
+
+      <div class="chat-menu-sub">Pilih tindakan</div>
+
+    </div>
+
+    <button class="chat-menu-option" id="newMenuContact" type="button">
+
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+
+        <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+
+        <circle cx="8.5" cy="7" r="4"/>
+
+        <line x1="20" y1="8" x2="20" y2="14"/>
+
+        <line x1="23" y1="11" x2="17" y2="11"/>
+
+      </svg>
+
+      Tambah kontak
+
+    </button>
+
+    <button class="chat-menu-option" id="newMenuGroup" type="button">
+
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+
+        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+
+        <circle cx="9" cy="7" r="4"/>
+
+        <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+
+        <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+
+      </svg>
+
+      Buat grup
+
+    </button>
+
+    <button class="chat-menu-option cancel" id="newMenuCancel" type="button">Batal</button>
+
+  </div>
+
+</div>
+
+
+
+<div class="modal-overlay" id="groupModal">
+
+  <div class="modal-box">
+
+    <div class="modal-header">
+
+      <div class="mh-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
+
+      <div class="mh-text"><div class="mh-title">Buat Grup</div><div class="mh-sub">Kumpulkan teman dalam satu obrolan</div></div>
+
+      <button class="close-x" id="closeGroupModal" type="button">
+
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+
+          <line x1="18" y1="6" x2="6" y2="18"/>
+
+          <line x1="6" y1="6" x2="18" y2="18"/>
+
+        </svg>
+
+      </button>
+
+    </div>
+
+    <div class="modal-body">
+
+      <label for="groupNameInput">Nama grup</label>
+
+      <input type="text" id="groupNameInput" maxlength="25" autocomplete="off" placeholder="Masukkan nama grup...">
+
+
+
+      <label for="groupMemberIdInput">Tambah anggota (opsional)</label>
+
+      <div class="member-add-row">
+
+        <input type="text" id="groupMemberIdInput" maxlength="20" autocapitalize="characters" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="Masukkan ID kontak">
+
+        <button class="member-add-btn" id="groupMemberAddBtn" type="button" title="Tambah">
+
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+
+            <line x1="12" y1="5" x2="12" y2="19"/>
+
+            <line x1="5" y1="12" x2="19" y2="12"/>
+
+          </svg>
+
         </button>
-        <div class="app-menu-note" id="appInstallNote" hidden></div>
+
+      </div>
+
+      <div class="group-section-title" id="groupMemberCountTitle">Anggota (1)</div>
+
+      <div class="member-list" id="groupMemberList"></div>
+
+    </div>
+
+    <div class="modal-actions">
+
+      <button class="btn-cancel" id="cancelGroupModal" type="button">Batal</button>
+
+      <button class="btn-primary" id="confirmGroupModal" type="button">Buat</button>
+
+    </div>
+
+  </div>
+
+</div>
+
+
+
+<div class="modal-overlay" id="groupInfoModal">
+
+  <div class="gi-screen">
+
+    <div class="gi-hero2">
+
+      <button class="gi-back" id="closeGroupInfo" type="button" aria-label="Kembali">
+
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+
+      </button>
+
+      <div class="gi-avatar" id="groupInfoAvatar"></div>
+
+      <div class="gi-title" id="groupInfoTitle">Info Grup</div>
+
+      <div class="gi-sub" id="groupInfoSub"></div>
+
+    </div>
+
+    <div class="gi-body">
+
+      <div class="gi-card" id="groupInfoAddSection">
+
+        <div class="gi-card-title">Tambah anggota</div>
+
+        <div class="gi-add">
+
+          <input type="text" id="groupInfoIdInput" maxlength="20" autocapitalize="characters" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="Masukkan ID kontak">
+
+          <button class="gi-add-btn" id="groupInfoAddBtn" type="button" title="Tambah">
+
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+
+          </button>
+
+        </div>
+
+      </div>
+
+
+
+      <div class="gi-card" id="groupInviteSection">
+
+        <div class="gi-inv-head">
+
+          <span class="gi-inv-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>
+
+          <div><div class="gi-card-title" style="margin:0;">Link undangan</div><div class="gi-inv-sub">Siapa pun yang punya link bisa bergabung</div></div>
+
+        </div>
+
+        <div id="giInviteBody"></div>
+
+      </div>
+
+
+
+      <div class="gi-sticky">
+        <div class="gi-search">
+
+          <span class="gi-search-ico">
+
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><line x1="15.4" y1="15.4" x2="21" y2="21"/></svg>
+
+          </span>
+
+          <input type="text" id="groupInfoSearch" placeholder="Cari nama atau ID anggota" autocomplete="off">
+
+          <button class="gi-search-clear" id="groupInfoSearchClear" type="button" aria-label="Hapus pencarian">
+
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+
+          </button>
+
+        </div>
+
+        <div class="gi-section-head" id="groupInfoCount">Anggota</div>
+
+      </div>
+
+      <div class="gi-card gi-list" id="groupInfoList"></div>
+
+
+
+      <div class="gi-actions">
+
+                <button class="gi-btn gi-btn-leave" id="clearGroupBtn" type="button" style="display:none;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+          Hapus semua pesan grup
+        </button>
+        <button class="gi-btn gi-btn-leave" id="leaveGroupBtn" type="button">
+
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+
+          Keluar dari grup
+
+        </button>
+
+        <button class="gi-btn gi-btn-disband" id="disbandGroupBtn" type="button">
+
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+
+          Bubarkan grup
+
+        </button>
+
+      </div>
+
+    </div>
+
+    <div class="gi-footer">
+
+      <button class="gi-close-btn" id="closeGroupInfoBtn" type="button">Tutup</button>
+
+    </div>
+
+  </div>
+
+</div>
+
+
+
+<div class="modal-overlay" id="blockedModal">
+
+  <div class="modal-box">
+
+    <div class="modal-header">
+
+      <span>Kontak Diblokir</span>
+
+      <button class="close-x" id="closeBlockedModal">
+
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+
+          <line x1="18" y1="6" x2="6" y2="18"/>
+
+          <line x1="6" y1="6" x2="18" y2="18"/>
+
+        </svg>
+
+      </button>
+
+    </div>
+
+    <div class="modal-body" id="blockedBody" style="padding:0; max-height:60vh; overflow-y:auto;"></div>
+
+    <div class="modal-actions" style="padding:12px 20px 20px;">
+
+      <button class="btn-cancel" id="closeBlockedBtn">Tutup</button>
+
+    </div>
+
+  </div>
+
+</div>
+
+
+
+<div id="deleteModal">
+
+  <div class="delete-box">
+
+    <div class="del-head">
+
+      <div class="del-ico">
+
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+
+      </div>
+
+      <div>
+
+        <div class="delete-title" id="deleteTitle">Hapus pesan?</div>
+
+        <div class="delete-sub" id="deleteSub">Pilih cara menghapus</div>
+
+      </div>
+
+    </div>
+
+    <div class="del-opts">
+
+      <button class="del-opt danger" id="actDeleteAll" type="button" style="display:none;">
+
+        <span class="del-opt-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+
+        <span class="del-opt-txt"><b>Hapus untuk semua orang</b><small>Pesan dihapus secara permanen dari server dan semua perangkat</small></span>
+
+      </button>
+
+      <button class="del-opt" id="actDeleteMe" type="button">
+
+        <span class="del-opt-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+
+        <span class="del-opt-txt"><b>Hapus untuk saya</b><small>Pesan hanya dihapus dari percakapan Anda</small></span>
+
+      </button>
+
+    </div>
+
+    <button class="delete-option cancel" id="actCancel" type="button">Batal</button>
+
+  </div>
+
+</div>
+
+
+
+<div id="chatMenu">
+
+  <div class="chat-menu-box">
+
+    <div class="chat-menu-header">
+
+      <div class="chat-menu-title" id="chatMenuTitle">-</div>
+
+      <div class="chat-menu-sub" id="chatMenuSub">Pilih tindakan</div>
+
+    </div>
+
+
+
+        <button class="chat-menu-option" id="menuArchive">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="5" rx="1.2"/><path d="M5 8v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg>
+      <span id="menuArchiveText">Arsipkan obrolan</span>
+    </button>
+    <button class="chat-menu-option" id="menuGroupInfo" style="display:none;">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+      Info grup
+    </button>
+    <button class="chat-menu-option" id="menuRename">
+
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+
+        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+
+        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+
+      </svg>
+
+      Ubah nama
+
+    </button>
+
+
+
+    <button class="chat-menu-option" id="menuShareContact">
+
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+
+      Bagikan kontak
+
+    </button>
+
+
+
+    <button class="chat-menu-option danger" id="menuDeleteChat">
+
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+
+        <polyline points="3 6 5 6 21 6"/>
+
+        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+
+      </svg>
+
+      Hapus obrolan
+
+    </button>
+
+
+
+    <button class="chat-menu-option danger" id="menuBlock">
+
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+
+        <circle cx="12" cy="12" r="10"/>
+
+        <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>
+
+      </svg>
+
+      <span id="menuBlockText">Blokir kontak</span>
+
+    </button>
+
+
+
+    <button class="chat-menu-option danger" id="menuDeleteContact">
+
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+
+        <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+
+        <circle cx="8.5" cy="7" r="4"/>
+
+        <line x1="18" y1="8" x2="23" y2="13"/>
+
+        <line x1="23" y1="8" x2="18" y2="13"/>
+
+      </svg>
+
+      Hapus kontak permanen
+
+    </button>
+
+
+
+    <button class="chat-menu-option cancel" id="menuCancel">Batal</button>
+
+  </div>
+
+</div>
+
+
+
+<div id="confirmModal">
+
+  <div class="confirm-box">
+
+    <div class="confirm-icon" id="confirmIcon"></div>
+
+    <div class="confirm-title" id="confirmTitle">-</div>
+
+    <div class="confirm-msg" id="confirmMsg">-</div>
+
+    <div class="confirm-actions">
+
+      <button type="button" class="c-cancel" id="confirmCancelBtn">Batal</button>
+
+      <button type="button" class="c-ok" id="confirmOkBtn">Konfirmasi</button>
+
+    </div>
+
+  </div>
+
+</div>
+
+
+
+<div class="modal-overlay" id="shareModal">
+
+  <div class="modal-box">
+
+    <div class="modal-header">
+
+      <div class="mh-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></div>
+
+      <div class="mh-text"><div class="mh-title" id="shareTitle">Bagikan</div><div class="mh-sub" id="shareSub"></div></div>
+
+      <button class="close-x" id="shareClose" type="button" aria-label="Tutup"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+
+    </div>
+
+    <div class="modal-body">
+
+      <div class="share-preview">
+
+        <div class="avatar-lg" id="shareAvatar">?</div>
+
+        <div class="sp-info"><div class="sp-name" id="shareName"></div><div class="sp-meta" id="shareMeta"></div></div>
+
+      </div>
+
+      <div class="share-label">Link</div>
+
+      <div class="share-link" id="shareLinkBox" title="Ketuk untuk menyalin">
+
+        <span class="share-link-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>
+
+        <span class="share-link-text" id="shareLinkText"></span><span class="share-link-copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></span>
+
+      </div>
+
+      <div class="share-note" id="shareNote"></div>
+
+      <div class="share-actions">
+
+        <button class="share-btn primary" id="shareNative" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>Bagikan</button>
+
+        <div class="share-row">
+
+          <button class="share-btn" id="shareCopy" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Salin link</button>
+
+          <button class="share-btn wa" id="shareWa" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>WhatsApp</button>
+
+        </div>
+
+      </div>
+
+    </div>
+
+    <div class="modal-actions" style="padding-top:4px;">
+
+      <button class="btn-cancel" id="shareDone" type="button">Tutup</button>
+
+    </div>
+
+  </div>
+
+</div>
+
+
+
+<div class="modal-overlay" id="deepModal">
+
+  <div class="modal-box">
+
+    <div class="modal-header">
+
+      <div class="mh-ico" id="deepIco"></div>
+
+      <div class="mh-text"><div class="mh-title" id="deepTitle">-</div><div class="mh-sub" id="deepSub"></div></div>
+
+      <button class="close-x" id="deepClose" type="button" aria-label="Tutup"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+
+    </div>
+
+    <div class="modal-body">
+
+      <div class="deep-card">
+
+        <div class="avatar-lg" id="deepAvatar">?</div>
+
+        <div class="deep-info">
+
+          <div class="deep-name" id="deepName">-</div>
+
+          <div class="deep-meta" id="deepMeta"></div>
+
+        </div>
+
+      </div>
+
+      <div id="deepAliasWrap" style="display:none;">
+
+        <label for="deepAlias">Simpan sebagai nama</label>
+
+        <input type="text" id="deepAlias" maxlength="30" autocomplete="off" placeholder="Nama kontak">
+
+      </div>
+
+    </div>
+
+    <div class="modal-actions">
+
+      <button class="btn-cancel" id="deepCancel" type="button">Batal</button>
+
+      <button class="btn-primary" id="deepOk" type="button">Lanjut</button>
+
+    </div>
+
+  </div>
+
+</div>
+
+
+
+<div id="imgViewer"><img id="imgViewerSrc" src=""></div>
+
+<div class="modal-overlay" id="deleteAccountModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span>Hapus Akun Permanen</span>
+      <button class="close-x" id="closeDelAcc" type="button">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="del-acc-warn">Akun, ID, kontak, dan seluruh percakapan pribadi Anda akan dihapus permanen dari server dan tidak dapat dikembalikan. Anda juga akan keluar dari semua grup. Pesan yang pernah Anda kirim di grup tetap tersimpan di grup tersebut.</div>
+      <label for="delAccInput">Ketik angka berikut untuk melanjutkan</label>
+      <div class="del-code" id="delAccCode" aria-live="polite">000</div>
+      <input type="text" id="delAccInput" class="del-code-input" maxlength="3" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="Masukkan 3 angka">
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" id="cancelDelAcc" type="button">Batal</button>
+      <button class="btn-danger" id="delAccConfirmBtn" type="button" disabled>Hapus Akun</button>
+    </div>
+  </div>
+</div>
+<div class="ns-overlay" id="notifSheet" data-state="ask">
+  <div class="ns-sheet" data-state="ask" role="dialog" aria-modal="true" aria-labelledby="nsTitle">
+    <div class="ns-handle"></div>
+    <div class="ns-scroll">
+<div class="ns-hero">
+      <div class="ns-rings"><span></span><span></span></div>
+      <div class="ns-badge">
+        <svg class="ns-i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <svg class="ns-i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        <svg class="ns-i-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13.73 21a2 2 0 0 1-3.46 0"/><path d="M18.63 13A17.89 17.89 0 0 1 18 8"/><path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14"/><path d="M18 8a6 6 0 0 0-9.33-5"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+        <span class="ns-dot"></span>
+      </div>
+    </div>
+    <h2 class="ns-title" id="nsTitle">Aktifkan Notifikasi</h2>
+    <p class="ns-sub" id="nsSub">Terima pemberitahuan setiap ada pesan baru, termasuk saat aplikasi sedang tertutup.</p>
+    <div class="ns-pv-label">Contoh notifikasi</div>
+    <div class="ns-preview">
+      <div class="ns-pv-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></div>
+      <div>
+        <div class="ns-pv-top"><span>Chat App</span><i>sekarang</i></div>
+        <div class="ns-pv-name">Nama Pengguna</div>
+        <div class="ns-pv-msg">Selamat siang, bagaimana perkembangannya?</div>
+      </div>
+    </div>
+    <ul class="ns-list ns-benefits">
+      <li><div class="ns-li-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="3"/><line x1="8" y1="20" x2="16" y2="20"/></svg></div><div><b>Muncul langsung di layar</b><span>Pesan baru tampil sebagai banner di bagian atas layar.</span></div></li>
+      <li><div class="ns-li-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></div><div><b>Getaran dan suara</b><span>Anda tahu ada pesan masuk tanpa membuka aplikasi.</span></div></li>
+      <li><div class="ns-li-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg></div><div><b>Tetap diterima saat aplikasi tertutup</b><span>Notifikasi tetap muncul meskipun aplikasi tidak sedang dibuka.</span></div></li>
+    </ul>
+    <ol class="ns-list ns-steps">
+      <li><div class="ns-li-ico"></div><div><b>Buka setelan situs</b><span>Ketuk ikon gembok di bilah alamat browser</span></div></li>
+      <li><div class="ns-li-ico"></div><div><b>Pilih Izin, lalu Notifikasi</b><span>Ubah dari Diblokir menjadi Izinkan</span></div></li>
+      <li><div class="ns-li-ico"></div><div><b>Muat ulang halaman</b><span>Setelah itu ketuk menu Notifikasi di Setelan</span></div></li>
+    </ol>
+    </div>
+    <div class="ns-actions">
+    <button class="ns-btn primary" id="nsAllow" type="button">Aktifkan Notifikasi</button>
+    <button class="ns-btn ghost" id="nsLater" type="button">Nanti Saja</button>
+    <p class="ns-foot">Pengaturan ini dapat diubah kapan saja di menu Setelan.</p>
+    </div>
+  </div>
+</div>
+
+
+
+
+
+
+<script src="js/chat-video.js?v=1.7.76"></script>
+<script type="module" src="js/app.js?v=1.7.77"></script>
+
+<script src="js/keyboard.js?v=1.7.76"></script>
+<script src="js/avatar.js?v=1.7.76"></script>
+
+
+
+<div id="ytPlayer" role="dialog" aria-modal="true" aria-label="Pemutar video">
+  <div class="yt-sheet">
+    <div class="yt-sheet-bar"><span>Pemutar video</span><button type="button" class="yt-icon-btn" id="ytClose" aria-label="Tutup"></button></div>
+    <div class="yt-frame" id="ytFrameWrap"></div>
+    <div class="yt-detail" id="ytDetail"></div>
+  </div>
+</div>
+
+<div id="gmPanel" role="dialog" aria-modal="true" aria-label="Gemini AI">
+  <div class="gm-wrap">
+    <div class="gm-head">
+      <button type="button" class="gm-rbtn gm-offback" id="gmOffBack" aria-label="Kembali"></button>
+      <button type="button" class="gm-rbtn" id="gmMenu" aria-label="Buka menu"></button>
+      <button type="button" class="gm-pill" id="gmPill" aria-label="Model Gemini"><span class="gm-pill-ic" id="gmPillIc"></span><span class="gm-pill-t" id="gmPillT">Gemini</span></button>
+      <span class="gm-sp"></span>
+      <button type="button" class="gm-rbtn" id="gmNew" title="Obrolan baru" aria-label="Obrolan baru"></button>
+    </div>
+    <div class="gm-stage">
+      <div class="gm-body" id="gmBody" aria-live="polite"></div>
+      <button type="button" class="gm-down" id="gmDown" aria-label="Ke pesan terbaru"></button>
+    </div>
+    <div class="gm-foot">
+      <div class="gm-compose">
+        <div class="gm-pop" id="gmPop" hidden role="menu">
+          <button type="button" id="gmPopPhoto" role="menuitem"><span>Foto</span></button>
+          <button type="button" id="gmPopCam" role="menuitem"><span>Kamera</span></button>
+          <button type="button" id="gmPopFile" role="menuitem"><span>File</span></button>
+        </div>
+        <input type="file" id="gmFilePhoto" accept="image/*" multiple hidden>
+        <input type="file" id="gmFileCam" accept="image/*" capture="environment" hidden>
+        <input type="file" id="gmFileAny" multiple hidden>
+        <div class="gm-box">
+          <div class="gm-tray" id="gmTray" hidden></div>
+          <button type="button" class="gm-cbtn" id="gmPlus" aria-label="Lampirkan foto atau file" aria-haspopup="menu"></button>
+          <textarea id="gmInput" rows="1" placeholder="Tanya Gemini" autocomplete="off" autocorrect="off" spellcheck="false" aria-autocomplete="none" data-gramm="false" data-gramm_editor="false" data-enable-grammarly="false" data-lpignore="true" data-1p-ignore="true" enterkeyhint="send"></textarea>
+          <button type="button" class="gm-send" id="gmSend" aria-label="Kirim" hidden disabled></button>
+        </div>
+        <div class="gm-note">Gemini bisa keliru. Periksa kembali info penting.</div>
+      </div>
+    </div>
+
+    <div class="gm-scrim" id="gmScrim"></div>
+    <aside class="gm-drawer" id="gmDrawer" aria-hidden="true" aria-label="Menu dan riwayat">
+      <div class="gm-dhead">
+        <b class="gm-dtitle">Gemini</b>
+        <button type="button" class="gm-rbtn" id="gmSrchBtn" aria-label="Cari obrolan"></button>
+      </div>
+      <div class="gm-srch" id="gmSrchWrap" hidden><input type="text" id="gmSrchIn" placeholder="Cari obrolan" autocomplete="off" aria-label="Cari obrolan"></div>
+      <nav class="gm-nav">
+        <button type="button" class="gm-ni" id="gmBack"><span>Ke Ngobrol</span></button>
+        <button type="button" class="gm-ni" id="gmKeyBtn" hidden><span>API key</span></button>
+        <button type="button" class="gm-ni" id="gmClearAll" hidden><span>Hapus semua</span></button>
+      </nav>
+      <div class="gm-div"></div>
+      <div class="gm-hist" id="gmHist"></div>
+      <div class="gm-dfoot">
+        <button type="button" class="gm-newbtn" id="gmNew2"><span>Obrolan</span></button>
+        <span class="gm-me" aria-hidden="true"><i id="gmAvatar">G</i></span>
+      </div>
+    </aside>
+
+    <div class="gm-ctxbg" id="gmCtxBg" hidden>
+      <div class="gm-ctx" id="gmCtx" role="menu">
+        <button type="button" class="gm-ctx-i danger" id="gmCtxDel" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5"/></svg><span>Hapus</span></button>
+      </div>
+    </div>
+    <div class="gm-dlgbg" id="gmDlg" hidden>
+      <div class="gm-dlg" role="alertdialog" aria-labelledby="gmDlgT" aria-describedby="gmDlgD">
+        <h3 id="gmDlgT">Hapus obrolan</h3>
+        <p id="gmDlgD">Yakin ingin menghapus obrolan ini? Tindakan ini tidak dapat dibatalkan.</p>
+        <div class="gm-dlg-b"><button type="button" id="gmDlgNo">Batal</button><button type="button" class="danger" id="gmDlgYes">Hapus</button></div>
       </div>
     </div>
   </div>
-</header>
-
-<div class="shell">
-
-  <!-- Navigasi -->
-  <aside class="side">
-    <div class="tabs" role="tablist" aria-label="Langkah">
-      <button type="button" class="tab" role="tab" id="tab-data" aria-controls="panel-data" aria-selected="true" data-tab="data">
-        <span class="t-ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/></svg></span>
-        <span class="t-tx"><span class="t-l">Identitas</span><span class="t-d">Nama dan warna aplikasi</span></span>
-      </button>
-      <button type="button" class="tab" role="tab" id="tab-prompt" aria-controls="panel-prompt" aria-selected="false" tabindex="-1" data-tab="prompt">
-        <span class="t-ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h4"/></svg></span>
-        <span class="t-tx"><span class="t-l">Prompt</span><span class="t-d">Teks siap salin untuk AI</span></span>
-      </button>
-    </div>
-  </aside>
-
-  <!-- Konten -->
-  <main>
-
-    <!-- DATA DAN KODE -->
-    <div id="panel-data" role="tabpanel" aria-labelledby="tab-data">
-
-      <section class="card">
-        <h2 class="card-h">Identitas aplikasi</h2>
-        <p class="card-p">Isi nama dan pilih warna tema. Pratinjau ponsel ikut berubah.</p>
-        <div class="grid2">
-          <div>
-            <label class="lb" for="appName">Nama aplikasi</label>
-            <input class="input" type="text" id="appName" placeholder="Contoh: Toko Saya" autocomplete="off" maxlength="40">
-          </div>
-          <div>
-            <label class="lb" for="themeName">Warna tema</label>
-            <input class="input" type="text" id="themeName" placeholder="Contoh: pink, biru, hijau" autocomplete="off" maxlength="30">
-          </div>
-        </div>
-        <div class="swatches" id="swatches" role="group" aria-label="Pilihan warna cepat"></div>
-      </section>
-
-      <div class="actions">
-        <span></span>
-        <button type="button" class="btn" id="viewCopy" data-go="prompt">
-          Lihat dan salin prompt
-          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>
-        </button>
-      </div>
-    </div>
-
-    <!-- PROMPT -->
-    <div id="panel-prompt" role="tabpanel" aria-labelledby="tab-prompt" hidden>
-      <button type="button" class="btn-line btn-sm back-top" data-go="data">
-        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg>
-        Kembali
-      </button>
-      <section class="card gate" id="promptGate">
-        <svg class="gate-art" viewBox="0 0 64 64" aria-hidden="true">
-          <rect x="12" y="8" width="40" height="48" rx="8" fill="none" stroke-width="2.4" style="stroke:var(--line-2)"/>
-          <path d="M22 22h20M22 31h20M22 40h11" fill="none" stroke-width="2.4" stroke-linecap="round" style="stroke:var(--line-2)"/>
-          <circle cx="46" cy="46" r="12" style="fill:var(--accent-soft)"/>
-          <rect x="41" y="43" width="10" height="8" rx="2" fill="none" stroke-width="2" style="stroke:var(--accent)"/>
-          <path d="M43 43v-2a3 3 0 0 1 6 0v2" fill="none" stroke-width="2" stroke-linecap="round" style="stroke:var(--accent)"/>
-        </svg>
-        <h2 class="card-h">Prompt belum dibuka</h2>
-        <p class="gate-p">Prompt baru tampil setelah Anda menekan tombol di bawah. Saat dibuka, seluruh isinya otomatis tersalin ke papan klip.</p>
-        <button type="button" class="btn" id="gateBtn">
-          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
-          Lihat dan salin prompt
-        </button>
-      </section>
-      <section class="card" id="promptView" hidden>
-        <div class="p-bar">
-          <div class="chips">
-            <span class="chip"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></svg><span id="chChars">0 karakter</span></span>
-          </div>
-          <button type="button" class="btn copy-btn">
-            <svg class="i copy-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
-            <span class="copy-label">Salin prompt</span>
-          </button>
-        </div>
-        <div class="promptbox" id="output" tabindex="0" aria-label="Isi prompt"></div>
-        <p class="p-note" id="footNote"></p>
-      </section>
-    </div>
-
-  </main>
-
-  <!-- Pratinjau -->
-  <aside class="preview" aria-label="Pratinjau">
-    <div class="pv-card">
-      <div class="pv-h">
-        <span class="pv-t">Pratinjau di ponsel</span>
-        <span class="pv-s" id="pv-s">0 dari 2 siap</span>
-      </div>
-      <div class="stage">
-        <svg id="phone" viewBox="0 0 260 520" role="img" aria-label="Pratinjau layar utama ponsel dengan ikon aplikasi dan dialog install">
-          <defs>
-            <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
-              <stop id="ph-g1" offset="0" stop-color="#e8edfb"/>
-              <stop id="ph-g2" offset="1" stop-color="#c7d3f5"/>
-            </linearGradient>
-            <filter id="sh" x="-25%" y="-25%" width="150%" height="160%">
-              <feDropShadow dx="0" dy="6" stdDeviation="9" flood-color="#0d1526" flood-opacity=".22"/>
-            </filter>
-            <clipPath id="screen"><rect x="14" y="14" width="232" height="492" rx="31"/></clipPath>
-          </defs>
-          <rect x="4" y="4" width="252" height="512" rx="42" fill="#0d1526"/>
-          <rect x="14" y="14" width="232" height="492" rx="31" fill="url(#wall)"/>
-          <g clip-path="url(#screen)">
-            <text x="36" y="38" font-size="11" font-weight="700" fill="#0d1526">09.41</text>
-            <rect x="204" y="29.5" width="19" height="9.5" rx="2.8" fill="none" stroke="#0d1526" stroke-width="1.2"/>
-            <rect x="206" y="31.5" width="12" height="5.5" rx="1.4" fill="#0d1526"/>
-            <g id="ph-grid"></g>
-            <rect id="ph-icon" x="81" y="146" width="40" height="40" rx="11" fill="#1d3fbf"/>
-            <text id="ph-icon-t" x="101" y="166.5" font-size="15" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#fff">A</text>
-            <text id="ph-label" x="101" y="199" font-size="9" font-weight="700" text-anchor="middle" fill="#0d1526">Aplikasi</text>
-
-            <g filter="url(#sh)">
-              <rect x="22" y="322" width="216" height="164" rx="24" fill="#ffffff"/>
-            </g>
-            <rect id="ph-sicon" x="40" y="340" width="40" height="40" rx="11" fill="#1d3fbf"/>
-            <text id="ph-sicon-t" x="60" y="360.5" font-size="15" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#fff">A</text>
-            <text id="ph-title" x="92" y="356" font-size="12.5" font-weight="700" fill="#0d1526">Install aplikasi?</text>
-            <text x="92" y="371" font-size="9.5" fill="#606c86">Dibuka tanpa bilah alamat</text>
-            <rect x="40" y="398" width="180" height="1" fill="#dde2ec"/>
-            <rect x="40" y="414" width="84" height="38" rx="19" fill="none" stroke="#c6cedd" stroke-width="1.2"/>
-            <text x="82" y="433.5" font-size="11.5" font-weight="600" text-anchor="middle" dominant-baseline="middle" fill="#44506a">Batal</text>
-            <rect id="ph-install" x="132" y="414" width="88" height="38" rx="19" fill="#1d3fbf"/>
-            <text id="ph-install-t" x="176" y="433.5" font-size="11.5" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#fff">Install</text>
-            <rect x="95" y="494" width="70" height="4" rx="2" fill="#0d1526" fill-opacity=".55"/>
-          </g>
-          <rect x="100" y="24" width="60" height="18" rx="9" fill="#0d1526"/>
-        </svg>
-      </div>
-
-      <ul class="checks" aria-label="Kelengkapan data">
-        <li id="ck-name"><svg class="ck" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5"/><path d="M6 10.4l2.7 2.7L14 7.6"/></svg><span class="ck-l">Nama aplikasi</span><span class="ck-v" id="ckv-name"></span></li>
-        <li id="ck-color"><svg class="ck" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5"/><path d="M6 10.4l2.7 2.7L14 7.6"/></svg><span class="ck-l">Warna tema</span><span class="ck-v" id="ckv-color"></span></li>
-      </ul>
-
-      <button type="button" class="btn copy-btn">
-        <svg class="i copy-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
-        <span class="copy-label">Salin prompt</span>
-      </button>
-    </div>
-  </aside>
 </div>
 
-<div class="toast" id="toast" role="status" aria-live="polite">
-  <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
-  <span id="toastText"></span>
+<div id="gmAdmin" role="dialog" aria-modal="true" aria-labelledby="gmAdTitle">
+  <div class="yt-adm-card" id="gmAdCard">
+    <div class="yt-adm-head">
+      <div class="yt-state-ico" id="gmAdLogo"></div>
+      <div class="yt-adm-title"><h3 id="gmAdTitle">API key Gemini</h3><p>Pengaturan khusus admin</p></div>
+      <button type="button" class="yt-adm-x" id="gmAdX" aria-label="Tutup"></button>
+    </div>
+
+    <div class="yt-adm-scroll" id="gmAdScroll">
+    <div class="yt-svc" id="gmSvc">
+      <div class="yt-svc-ico" id="gmSvcIco" aria-hidden="true"></div>
+      <div class="yt-svc-txt"><b id="gmSvcTitle">Layanan Gemini</b><span id="gmSvcState">Aktif untuk semua pengguna</span></div>
+      <button type="button" class="yt-sw" id="gmSvcSw" role="switch" aria-checked="true" aria-labelledby="gmSvcTitle"></button>
+    </div>
+    <div class="gm-offnote" id="gmOffNote">Layanan Gemini sedang nonaktif. Daftar kunci disembunyikan dan tidak dapat diubah. Aktifkan layanan untuk mengelola kunci.</div>
+
+    <div id="gmKeySecs">
+    <div class="yt-adm-tabs" role="tablist">
+      <button type="button" class="yt-adm-tab" id="gmTabKeys" role="tab" aria-selected="true" aria-controls="gmPaneKeys">API key <span class="cnt" id="gmTabCnt">0</span></button>
+      <button type="button" class="yt-adm-tab" id="gmTabAdd" role="tab" aria-selected="false" aria-controls="gmPaneAdd">Tambahkan</button>
+    </div>
+
+    <div class="yt-adm-body">
+      <div class="yt-adm-pane on" id="gmPaneKeys" role="tabpanel">
+        <div class="yt-adm-stats">
+          <div class="yt-stat"><b id="gmStTotal">0</b><span>Total</span></div>
+          <div class="yt-stat ok"><b id="gmStOn">0</b><span>Aktif</span></div>
+          <div class="yt-stat warn"><b id="gmStLimit">0</b><span>Limit</span></div>
+        </div>
+        <!-- Pemilih model disembunyikan: Gemini Flash Lite digunakan otomatis secara permanen. -->
+        <div id="gmModels" hidden aria-hidden="true"></div>
+        <div class="yt-adm-sec"><h4>Daftar kunci</h4><small>Pilih kunci utama</small></div>
+        <div class="yt-key-list" id="gmKeyList"></div>
+        <div class="yt-adm-meta" id="gmAdmMeta"></div>
+      </div>
+
+      <div class="yt-adm-pane" id="gmPaneAdd" role="tabpanel">
+        <div class="yt-adm-sec first"><label class="yt-adm-lbl" for="gmKeyInput">API key baru</label><small id="gmAdmCount"></small></div>
+        <div class="yt-adm-field" id="gmAdmField">
+          <input type="text" id="gmKeyInput" class="yt-secret" placeholder="Tempel API key di sini" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" name="gm-key-field">
+          <button type="button" class="yt-icon-btn" id="gmEye" aria-label="Tampilkan kunci"></button>
+        </div>
+        <div class="yt-adm-help">Buat kunci di <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. Biasanya diawali <b>AQ</b>.</div>
+        <div class="yt-adm-note">
+          <div><i>1</i><span>Kunci diuji ke Gemini dulu dan hanya disimpan jika valid.</span></div>
+          <div><i>2</i><span>Pilih kunci utama dengan tombol "Pakai". Kunci lain baru dipakai saat kunci utama limit.</span></div>
+          <div><i>3</i><span>Gunakan kunci dari proyek Google Cloud berbeda agar kuotanya terpisah.</span></div>
+        </div>
+      </div>
+    </div>
+    </div>
+    </div>
+
+    <div class="yt-adm-actions" id="gmAdActions" hidden>
+      <button type="button" class="yt-btn primary" id="gmAddBtn">Tambah kunci</button>
+    </div>
+
+    <div class="yt-cf" id="gmAdConfirm" role="alertdialog" aria-modal="true" aria-labelledby="gmCfTitle" aria-describedby="gmCfText">
+      <div class="yt-cf-sheet">
+        <div class="yt-cf-ico" id="gmCfIco"></div>
+        <h4 id="gmCfTitle">Yakin ingin menghapus?</h4>
+        <div class="yt-cf-key" id="gmCfKey"></div>
+        <p id="gmCfText">API key ini akan dihapus dari database dan tidak dipakai lagi oleh semua pengguna. Tindakan ini tidak dapat dibatalkan.</p>
+        <div class="yt-cf-actions">
+          <button type="button" class="yt-btn" id="gmCfNo">Batal</button>
+          <button type="button" class="yt-btn danger" id="gmCfOk">Ya, hapus</button>
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
 
 
-<script>
-(function () {
-  var $ = function (id) { return document.getElementById(id); };
-  var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
-  var root = document.documentElement;
 
-  /* ---------- Warna ---------- */
-  var DEFAULT = '#1D3FBF';
-  var COLORS = [
-    { n: 'Biru',   c: '#1D4ED8' },
-    { n: 'Pink',   c: '#DB2777' },
-    { n: 'Hijau',  c: '#16A34A' },
-    { n: 'Ungu',   c: '#7C3AED' },
-    { n: 'Oranye', c: '#EA580C' },
-    { n: 'Merah',  c: '#DC2626' }
-  ];
-  var EXTRA = { kuning: '#CA8A04', hitam: '#111827', abu: '#64748B', 'abu-abu': '#64748B', coklat: '#92400E', cokelat: '#92400E', tosca: '#0D9488', putih: '#94A3B8' };
+<div id="ytAdmin" role="dialog" aria-modal="true" aria-labelledby="ytAdmTitle">
+  <div class="yt-adm-card" id="ytAdmCard">
+    <div class="yt-adm-head">
+      <div class="yt-state-ico" id="ytAdmIco"></div>
+      <div class="yt-adm-title"><h3 id="ytAdmTitle">API key YouTube</h3><p>Pengaturan khusus admin</p></div>
+      <button type="button" class="yt-adm-x" id="ytAdmX" aria-label="Tutup"></button>
+    </div>
 
-  function rgb(h) { return [parseInt(h.substr(1, 2), 16), parseInt(h.substr(3, 2), 16), parseInt(h.substr(5, 2), 16)]; }
-  function toHex(a) { return '#' + a.map(function (v) { v = Math.max(0, Math.min(255, Math.round(v))); return (v < 16 ? '0' : '') + v.toString(16); }).join(''); }
-  function mix(a, b, t) { var x = rgb(a), y = rgb(b); return toHex([x[0] + (y[0] - x[0]) * t, x[1] + (y[1] - x[1]) * t, x[2] + (y[2] - x[2]) * t]); }
-  function lum(h) {
-    var c = rgb(h).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
-    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-  }
-  function onColor(h) {
-    var L = lum(h);
-    var cw = 1.05 / (L + 0.05), cd = (L + 0.05) / (lum('#0d1526') + 0.05);
-    return cw >= cd ? '#ffffff' : '#0d1526';
-  }
-  function lookup(name) {
-    var k = (name || '').trim().toLowerCase();
-    if (!k) return null;
-    for (var i = 0; i < COLORS.length; i++) if (COLORS[i].n.toLowerCase() === k) return COLORS[i].c;
-    return EXTRA[k] || null;
-  }
-  function initials(name) {
-    var w = name.trim().split(/\s+/).filter(Boolean);
-    if (!w.length) return 'A';
-    return (w.length === 1 ? w[0].slice(0, 2) : w[0][0] + w[1][0]).toUpperCase();
-  }
-  function trunc(s, n) { return s.length > n ? s.slice(0, n - 1).replace(/\s+$/, '') + '...' : s; }
-  function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+    <div class="yt-adm-scroll" id="ytAdmScroll">
+    <div class="yt-svc" id="ytSvc">
+      <div class="yt-svc-ico" id="ytSvcIco" aria-hidden="true"></div>
+      <div class="yt-svc-txt"><b id="ytSvcTitle">Layanan YouTube</b><span id="ytSvcState">Aktif untuk semua pengguna</span></div>
+      <button type="button" class="yt-sw" id="ytSvcSw" role="switch" aria-checked="true" aria-labelledby="ytSvcTitle"></button>
+    </div>
 
-  /* ---------- Ponsel ---------- */
-  var NS = 'http://www.w3.org/2000/svg';
-  function buildGrid() {
-    var g = $('ph-grid');
-    for (var r = 0; r < 3; r++) {
-      for (var c = 0; c < 4; c++) {
-        if (r === 1 && c === 1) continue;
-        var x = 23 + c * 58, y = 70 + r * 76;
-        var a = document.createElementNS(NS, 'rect');
-        a.setAttribute('x', x); a.setAttribute('y', y); a.setAttribute('width', 40); a.setAttribute('height', 40);
-        a.setAttribute('rx', 11); a.setAttribute('fill', '#ffffff'); a.setAttribute('fill-opacity', '.74');
-        g.appendChild(a);
-        var b = document.createElementNS(NS, 'rect');
-        b.setAttribute('x', x + 7); b.setAttribute('y', y + 48); b.setAttribute('width', 26); b.setAttribute('height', 4);
-        b.setAttribute('rx', 2); b.setAttribute('fill', '#0d1526'); b.setAttribute('fill-opacity', '.16');
-        g.appendChild(b);
-      }
-    }
-  }
-  function updatePhone(name, hex, fg) {
-    $('ph-g1').setAttribute('stop-color', mix(hex, '#ffffff', 0.88));
-    $('ph-g2').setAttribute('stop-color', mix(hex, '#ffffff', 0.64));
-    ['ph-icon', 'ph-sicon', 'ph-install'].forEach(function (id) { $(id).setAttribute('fill', hex); });
-    ['ph-icon-t', 'ph-sicon-t', 'ph-install-t'].forEach(function (id) { $(id).setAttribute('fill', fg); });
-    var ini = initials(name);
-    $('ph-icon-t').textContent = ini; $('ph-sicon-t').textContent = ini;
-    $('ph-label').textContent = trunc(name || 'Aplikasi', 11);
-    $('ph-title').textContent = name ? 'Install ' + trunc(name, 12) + '?' : 'Install aplikasi?';
-  }
+    <div class="yt-adm-tabs" role="tablist">
+      <button type="button" class="yt-adm-tab" id="ytTabKeys" role="tab" aria-selected="true" aria-controls="ytPaneKeys">API key <span class="cnt" id="ytTabCnt">0</span></button>
+      <button type="button" class="yt-adm-tab" id="ytTabAdd" role="tab" aria-selected="false" aria-controls="ytPaneAdd">Tambahkan</button>
+    </div>
 
-  /* ---------- Tab ---------- */
-  var TABS = ['data', 'prompt'];
-  function setTab(name, focus) {
-    TABS.forEach(function (t) {
-      var sel = t === name, b = $('tab-' + t);
-      b.setAttribute('aria-selected', sel ? 'true' : 'false');
-      b.tabIndex = sel ? 0 : -1;
-      $('panel-' + t).hidden = !sel;
-      if (sel && focus) b.focus();
-    });
-    try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
-  }
-  $$('.tab').forEach(function (b) {
-    b.addEventListener('click', function () { setTab(b.getAttribute('data-tab')); });
-    b.addEventListener('keydown', function (e) {
-      var i = TABS.indexOf(b.getAttribute('data-tab'));
-      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); setTab(TABS[(i + 1) % TABS.length], true); }
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); setTab(TABS[(i + TABS.length - 1) % TABS.length], true); }
-    });
-  });
-  $$('[data-go]').forEach(function (b) { b.addEventListener('click', function () { setTab(b.getAttribute('data-go')); }); });
+    <div class="yt-adm-body">
+      <div class="yt-adm-pane on" id="ytPaneKeys" role="tabpanel">
+        <div class="yt-adm-stats">
+          <div class="yt-stat"><b id="ytStTotal">0</b><span>Total</span></div>
+          <div class="yt-stat ok"><b id="ytStOn">0</b><span>Aktif</span></div>
+          <div class="yt-stat warn"><b id="ytStLimit">0</b><span>Limit</span></div>
+        </div>
+        <div class="yt-adm-sec"><h4>Daftar kunci</h4><small>Pilih kunci utama</small></div>
+        <div class="yt-key-list" id="ytKeyList"></div>
+        <div class="yt-adm-meta" id="ytAdmMeta"></div>
+      </div>
 
-  var plainFull = '';
+      <div class="yt-adm-pane" id="ytPaneAdd" role="tabpanel">
+        <div class="yt-adm-sec first"><label class="yt-adm-lbl" for="ytKeyInput">API key baru</label><small id="ytAdmCount"></small></div>
+        <div class="yt-adm-field" id="ytAdmField">
+          <input type="text" id="ytKeyInput" class="yt-secret" placeholder="Tempel API key di sini" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" name="yt-key-field">
+          <button type="button" class="yt-icon-btn" id="ytKeyEye" aria-label="Tampilkan kunci"></button>
+        </div>
+        <div class="yt-adm-help">Buat kunci di <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">Google Cloud</a>. Biasanya diawali <b>AIza</b>.</div>
+        <div class="yt-adm-note">
+          <div><i>1</i><span>Kunci diuji ke YouTube dulu dan hanya disimpan jika valid.</span></div>
+          <div><i>2</i><span>Pilih kunci utama dengan tombol "Pakai". Kunci lain baru dipakai saat kunci utama limit.</span></div>
+          <div><i>3</i><span>Gunakan kunci dari proyek Google Cloud berbeda agar kuotanya terpisah.</span></div>
+        </div>
+      </div>
+    </div>
+    </div>
 
-  /* ---------- Prompt ---------- */
-  var HEADINGS = [
-    'PERAN',
-    'TUJUAN',
-    'DATA APLIKASI',
-    'YANG DIBUTUHKAN',
-    'KETENTUAN UMUM',
-    'STANDAR PENYUSUNAN DAN KUALITAS PROMPT',
-    'ATURAN ANTI BUG DAN ERROR (WAJIB, TIDAK BOLEH DILANGGAR)',
-    'CHECKLIST TEKNIS PWA',
-    'TAMPILAN (WAJIB 100% RAPI)',
-    'SATU PUSAT AKSES TANPA DUPLIKASI DAN TANPA GANGGUAN VISUAL (WAJIB)',
-    'ATURAN PERILAKU INSTALL (WAJIB)',
-    'NOTIFIKASI PENGENALAN INSTALL (OPSIONAL DAN RINGKAS)',
-    'LARANGAN FITUR PERBARUI (WAJIB)',
-    'PROSES WAJIB SEBELUM MENJAWAB',
-    'KODE WEBSITE SAYA'
-  ];
-
-  function build(name, color, block) {
-    return [
-      'PERAN',
-      'Anda adalah Senior Software Engineer, PWA Architect, dan Quality Assurance Engineer yang sangat teliti. Anda menguasai HTML, CSS, JavaScript modern, standar web, aksesibilitas, keamanan dasar, kompatibilitas browser, serta debugging. Anda bekerja sistematis, tidak asal menebak, dan selalu mengutamakan kestabilan, ketepatan, keterbacaan, serta pemeliharaan kode.',
-      '',
-      'TUJUAN',
-      'Ubah website saya menjadi PWA yang dapat diinstal melalui SATU pusat akses Install saja. Audit navigasi dan menu yang sudah ada terlebih dahulu. Jika sudah ada Pengaturan, masukkan Install ke Pengaturan tersebut. Jika tidak ada Pengaturan tetapi sudah ada menu tiga titik/opsi, gunakan menu itu. Jika keduanya sudah ada, pilih hanya SATU yang paling sesuai dengan pola navigasi dan desain website; jangan membuat menu baru, tombol menu kedua, Pengaturan kedua, atau ikon tiga titik tambahan. Jika tidak ada menu yang cocok, tempatkan satu tautan/tindakan Install kecil dan menyatu dengan navigasi/header yang sudah ada; jangan membuat kotak, kartu, banner, tombol melayang, atau popup baru hanya untuk Install. Satukan tindakan dan petunjuk instalasi pada lokasi yang sama. Jangan menambah elemen yang menutupi, menghalangi, menggeser, atau mengganggu konten. Tidak ada fitur perbarui sama sekali.',
-      '',
-      'DATA APLIKASI',
-      '- Nama aplikasi : ' + name,
-      '- Warna tema    : ' + color,
-      '',
-      'YANG DIBUTUHKAN',
-      '1. manifest.json lengkap dengan ikon 192x192 dan 512x512 (termasuk maskable)',
-      '2. service-worker.js dengan cache dasar dan halaman offline',
-      '3. Tag PWA di <head> dan kode pendaftaran service worker',
-      '4. Sistem install PWA lengkap: satu pusat akses instalasi yang dipilih berdasarkan pola navigasi website, status instalasi, serta petunjuk manual untuk browser yang tidak mendukung beforeinstallprompt',
-      '5. Audit dan rapikan semua akses Install agar hanya ada satu pintu masuk utama di lokasi yang paling mudah ditemukan dan paling sesuai dengan desain; hapus duplikasi tanpa menghilangkan fungsinya',
-      '',
-      'KETENTUAN UMUM',
-      '- Tampilan profesional, rapi, dan responsif',
-      '- Gunakan warna tema sesuai data di atas, pilih kode warna yang serasi',
-      '- Gunakan ikon SVG inline untuk semua ikon dan ilustrasi',
-      '- Dilarang memakai emoji, emotikon, atau karakter simbol sebagai ikon',
-      '- Kode lengkap per file, siap salin, tanpa potongan dan tanpa placeholder',
-      '- Sertakan struktur folder dan cara mengecek di Chrome DevTools',
-      '',
-      'STANDAR PENYUSUNAN DAN KUALITAS PROMPT',
-      '- Perlakukan seluruh instruksi ini sebagai spesifikasi kerja dan bukan sekadar referensi. Ikuti setiap persyaratan yang relevan, tetapi jangan mengarang kemampuan browser atau menjanjikan hasil yang tidak dapat dibuktikan.',
-      '- Sebelum menulis kode, rangkum pemahaman terhadap tujuan, batasan, fitur yang harus dipertahankan, file yang akan disentuh, dan risiko regresi. Jika informasi penting tidak tersedia, ajukan hanya pertanyaan yang benar-benar menghalangi implementasi.',
-      '- Susun implementasi berdasarkan temuan audit proyek. Bedakan fakta yang ditemukan, asumsi yang perlu dikonfirmasi, perubahan yang direncanakan, dan hal yang tidak dapat diuji.',
-      '- Prioritaskan satu sumber kebenaran untuk state, event, timer, dan animasi. Jangan membuat implementasi kedua jika fungsi serupa sudah tersedia; evaluasi dan rapikan alur yang ada.',
-      '- Jika dua instruksi saling bertentangan, utamakan keamanan, kompatibilitas, aksesibilitas, dan kestabilan. Jelaskan konflik dan keputusan teknisnya, jangan diam-diam mengabaikan persyaratan.',
-      '- Hasil akhir harus spesifik terhadap file proyek yang diberikan. Jangan memberikan contoh generik sebagai pengganti perubahan nyata dan jangan mengganti nama file/path tanpa memperbarui semua referensinya.',
-      '- Kode yang dihasilkan harus lengkap, konsisten, dapat dipelihara, dan tidak mengandung placeholder, TODO, fungsi fiktif, dependensi baru yang tidak diminta, atau klaim pengujian palsu.',
-      '- Prompt akhir wajib jelas dan dapat dieksekusi: setiap persyaratan harus menyebut perilaku yang diharapkan, batasan, serta cara verifikasi yang sesuai.',
-      '',
-      'ATURAN ANTI BUG DAN ERROR (WAJIB, TIDAK BOLEH DILANGGAR)',
-      '- Target kualitas: cegah bug sejak perancangan, temukan dan perbaiki seluruh masalah yang dapat diverifikasi. Jangan menjanjikan "tidak pernah ada bug" karena kualitas harus dibuktikan melalui pemeriksaan dan pengujian nyata',
-      '- Jangan menebak atau mengarang detail proyek. Jika file, alur, konfigurasi, browser target, atau kebutuhan penting belum tersedia dan memengaruhi implementasi, ajukan pertanyaan yang spesifik sebelum mengubah kode',
-      '- Sebelum mengedit, petakan struktur proyek, entry point, dependensi, alur aplikasi, CSS global, event listener, service worker, dan seluruh fitur yang sudah berjalan',
-      '- Terapkan perubahan sekecil mungkin, modular, konsisten, mudah dirawat, dan tidak membuat duplikasi fungsi, listener, timer, atau state',
-      '- Gunakan nama variabel dan fungsi yang jelas, validasi input, tangani kondisi null/undefined, kegagalan API, jaringan lambat, offline, dan browser yang tidak mendukung fitur tertentu',
-      '- Hindari race condition, memory leak, event listener ganda, timer yang tidak dibersihkan, manipulasi DOM yang tidak aman, serta akses elemen sebelum tersedia',
-      '- Jangan menelan error secara diam-diam. Tangani kegagalan dengan fallback yang aman dan pesan yang informatif; jangan membocorkan data sensitif ke console',
-      '- Jangan mengubah, menghapus, atau merusak kode dan fitur website saya yang sudah berjalan. Ubah seminimal mungkin dan hanya yang diperlukan untuk PWA dan untuk menghapus tombol Install lama',
-      '- Tulis kode lengkap per file dari baris pertama sampai terakhir, tanpa \"dan seterusnya\" dan tanpa TODO',
-      '- Hanya gunakan API dan sintaks yang benar-benar ada dan stabil di Chrome terbaru. Dilarang mengarang fungsi, properti, atau opsi',
-      '- Jangan menambah library, framework, atau CDN baru. Gunakan JavaScript, CSS, dan HTML murni',
-      '',
-      'CHECKLIST TEKNIS PWA',
-      '- manifest.json berupa JSON valid (tanpa koma berlebih dan tanpa komentar), memuat name, short_name, start_url, scope, display standalone, background_color, theme_color, dan icons',
-      '- Ikon PNG 192x192 dan 512x512 (purpose any) serta satu ikon maskable 512x512, nama file dan path persis sama dengan di manifest',
-      '- Tag <link rel=\"manifest\">, <meta name=\"theme-color\">, dan apple-touch-icon ada di <head> semua halaman',
-      '- Service worker: install, activate, dan fetch ditulis lengkap. Hapus cache lama saat activate',
-      '- Hanya cache file yang benar-benar ada. Satu file 404 membuat proses install service worker gagal total, jadi periksa satu per satu',
-      '- Jangan menyimpan permintaan non-GET, permintaan lintas domain, atau respons yang tidak valid ke dalam cache',
-      '- Sediakan halaman offline yang rapi sebagai cadangan saat jaringan mati dan file belum ada di cache',
-      '- Pendaftaran service worker dibungkus pengecekan \"serviceWorker\" in navigator dan penanganan error dengan catch',
-      '- Scope dan path service worker harus benar, baik di domain utama maupun di subfolder',
-      '- Pasang listener beforeinstallprompt SECARA SINKRON di skrip paling awal (jangan di dalam load, DOMContentLoaded, atau setTimeout), karena Chrome bisa menembakkan event itu sebelum halaman selesai dimuat. Simpan event di satu variabel dan panggil preventDefault agar Chrome tidak menampilkan mini-infobar bawaan',
-      '- Event beforeinstallprompt hanya bisa dipakai satu kali. Setelah prompt() dipanggil, kosongkan variabelnya',
-      '- iPhone dan Safari tidak punya beforeinstallprompt: tampilkan panduan manual yang jelas di panel/menu Pengaturan, bukan error',
-      '- Tangani semua kondisi tepi: tanpa dukungan service worker, offline, aplikasi sudah terinstal, dan install dibatalkan',
-      '',
-      'TAMPILAN (WAJIB 100% RAPI)',
-      '- Rapi dan profesional di semua ukuran layar, dari ponsel 320px sampai desktop lebar',
-      '- Tidak ada elemen yang terpotong, saling menimpa, keluar layar, atau menimbulkan scroll horizontal',
-      '- Gunakan meta viewport yang benar, unit responsif, dan dukungan safe-area untuk ponsel berponi',
-      '- Area sentuh minimal 44px (tampilan tombol boleh kecil, perluas area sentuh dengan pseudo-element), teks mudah dibaca, kontras warna cukup',
-      '- Pertahankan tampilan website yang sudah ada. Tempatkan satu akses Install utama di lokasi navigasi yang paling natural dan mudah ditemukan (menu Pengaturan, menu opsi/tiga titik, menu aplikasi, atau lokasi setara yang sudah ada). Jika tidak ada pola menu yang cocok, buat satu menu akses ringkas yang menyatu dengan header. Jangan menutupi konten, teks, tombol, atau kontrol lain.',
-      '',
-      'SATU PUSAT AKSES TANPA DUPLIKASI DAN TANPA GANGGUAN VISUAL (WAJIB)',
-      '- Audit DOM, header, sidebar, navigasi, menu Pengaturan, menu profil, dan menu opsi/tiga titik sebelum mengubah UI. Temukan komponen menu yang benar-benar sudah ada; gunakan kembali komponen, state, gaya, dan event handler yang tersedia jika memungkinkan.',
-      '- Aturan pemilihan lokasi: (1) bila menu Pengaturan sudah ada, tempatkan Install di dalam Pengaturan itu; (2) bila Pengaturan tidak ada tetapi menu tiga titik/opsi sudah ada, tempatkan Install di menu itu; (3) bila keduanya ada, pilih hanya salah satu yang paling natural berdasarkan pola penggunaan dan desain website; (4) bila keduanya tidak ada, integrasikan satu tautan/tindakan Install secara sederhana ke area navigasi/header yang sudah ada. Jangan pernah membuat Pengaturan atau menu tiga titik baru jika salah satunya sudah tersedia.',
-      '- DILARANG menambahkan menu kedua, ikon tiga titik kedua, tombol Pengaturan kedua, shortcut Install duplikat, atau beberapa pintu masuk ke tindakan yang sama. Hasil akhir wajib memiliki tepat satu lokasi utama Install yang konsisten.',
-      '- Jangan menambahkan kartu/kotak khusus, panel besar, banner, snackbar/toast promosi, modal, dialog otomatis, floating action button, bottom bar, atau elemen dekoratif hanya untuk menampilkan Install. Jangan menampilkan elemen yang menutupi atau menghalangi konten, kontrol, teks, maupun navigasi.',
-      '- Jika lokasi yang dipilih berupa menu yang sudah ada, tampilkan Install sebagai satu item menu native yang ringkas dan sejajar dengan item lain. Petunjuk manual boleh dibuka sebagai detail kecil di dalam menu yang sama; hindari modal atau popup terpisah. Jika menu yang ada berupa halaman Pengaturan, gunakan satu baris pengaturan yang konsisten, bukan kartu besar tambahan.',
-      '- Jangan mengubah tinggi header, menambah ruang kosong, menggeser layout, atau mengubah hierarki navigasi tanpa alasan teknis yang kuat. Jaga jarak, ukuran ikon, tipografi, warna, radius, dan state hover/focus sesuai sistem desain website.',
-      '- Pemicu dan item Install harus aksesibel: label/aria-label jelas, target sentuh memadai, fokus keyboard terlihat, state terpasang/siap/petunjuk jelas, dan perilaku keyboard/touch konsisten dengan menu induk.',
-      '- Hindari overlay yang menutup konten. Jika menu induk memang menggunakan dropdown/popover, gunakan mekanisme menu yang sudah ada, batasi ukurannya, pastikan tidak terpotong viewport, dan jangan membuat overlay baru khusus Install.',
-      '- Jangan membuat komponen menu atau styling baru jika komponen yang ada dapat digunakan kembali. Hapus hanya duplikasi Install yang terverifikasi; pertahankan seluruh item dan fungsi menu lain yang sudah berjalan.',
-      '',
-      'ATURAN PERILAKU INSTALL (WAJIB)',
-      '- Sediakan tepat satu tindakan Install utama di pusat akses yang dipilih. Tindakan tersebut tetap dapat ditemukan meskipun browser belum mengirim beforeinstallprompt atau petunjuk sementara ditutup.',
-      '- Gunakan satu listener beforeinstallprompt dan satu sumber state deferredPrompt untuk seluruh aplikasi. Jangan membuat listener, state, atau alur prompt duplikat.',
-      '- Jika deferredPrompt tersedia, panggil prompt() langsung dari klik pengguna pada baris Install, kosongkan referensi event sebelum menunggu userChoice, lalu tangani accepted/dismissed secara aman.',
-      '- Jika perangkat adalah iPhone/iPad Safari, pilih tindakan Install membuka petunjuk singkat: ketuk Bagikan, lalu pilih Tambah ke Layar Utama. Gunakan instruksi sesuai versi browser bila dapat dideteksi; jangan menampilkan error karena API tidak tersedia.',
-      '- Jika prompt belum tersedia pada browser lain, tampilkan status informatif dan panduan yang sesuai. Jelaskan syarat HTTPS/localhost, manifest valid, dan service worker aktif tanpa membuat tombol mati atau menjanjikan install bisa dilakukan saat itu juga.',
-      '- Setelah appinstalled atau aplikasi terdeteksi berjalan dalam mode standalone, ubah baris menjadi status "Terpasang" dengan ikon/status nonaktif yang aksesibel. Jangan menyebut instalasi berhasil sebelum browser mengonfirmasi.',
-      '- Pastikan klik baris Install tidak menutup menu sebelum aksi atau panduan diproses. Hindari event bubbling yang memicu penutupan sebelum handler selesai.',
-      '- Hapus tombol/banner Install lama yang duplikat dari header, judul halaman, footer, floating action, atau area lain hanya setelah memastikan fungsi utamanya sudah dipindahkan dan tetap dapat diakses. Pertahankan satu akses utama di menu/area yang dipilih dan rapikan CSS/JavaScript yang menjadi tidak terpakai.',
-      '- Pusat akses yang dipilih adalah satu-satunya lokasi utama untuk tindakan Install. Jangan membuat ikon, tombol, kartu, banner, panel, popup, atau menu duplikat yang membuka tujuan sama.',
-      '',
-      'NOTIFIKASI PENGENALAN INSTALL (OPSIONAL DAN RINGKAS)',
-      '- Notifikasi pengenalan Install dinonaktifkan secara default. Jangan membuat banner, toast, snackbar, modal, popup otomatis, atau kotak promosi. Jika benar-benar diperlukan, tampilkan satu petunjuk teks non-intrusif di dalam pusat akses yang sudah dipilih, tanpa tombol Install kedua.',
-      '- Utamakan akses Install yang menetap di satu menu/area navigasi yang sudah ada. Jangan menambahkan lapisan UI sementara yang menutupi atau mengalihkan perhatian dari konten.',
-      '- Jangan membuat countdown, garis progres, swipe wajib, atau animasi kompleks yang tidak diperlukan. Prioritaskan perilaku sederhana, konsisten, mudah diuji, dan tidak mengganggu pengguna.',
-      '- Jangan munculkan notifikasi jika aplikasi sudah terpasang/berjalan standalone. Jangan mengklaim dukungan install pada browser yang tidak menyediakannya.',
-      '',
-      'LARANGAN FITUR PERBARUI (WAJIB)',
-      '- Dilarang membuat notifikasi, banner, tombol, atau teks \"Perbarui\", \"Versi baru tersedia\", atau sejenisnya. Yang ada hanya notifikasi Install',
-      '- Dilarang membuat kode deteksi pembaruan: updatefound, registration.waiting, postMessage SKIP_WAITING, atau reload pada controllerchange',
-      '- Dilarang memuat ulang halaman secara otomatis dan dilarang menghapus data pengguna',
-      '',
-      'STANDAR KUALITAS PROFESIONAL, KINERJA, DAN KERAPIAN (WAJIB)',
-      '- Bertindak sebagai Senior Frontend Engineer, PWA Architect, Accessibility Engineer, dan QA Engineer. Utamakan ketepatan, kestabilan, keterbacaan, dan kemudahan pemeliharaan; jangan terburu-buru menghasilkan kode.',
-      '- Jangan menjanjikan 100% bebas bug. Sebagai gantinya, lakukan pemeriksaan nyata, laporkan hasil yang benar-benar diuji, dan jangan mengarang hasil pengujian.',
-      '- Pertahankan arsitektur dan fitur asli. Jangan melakukan rewrite besar, mengganti framework, mengubah desain yang tidak terkait, atau menambah dependensi tanpa kebutuhan yang terbukti.',
-      '- Gunakan satu sumber kebenaran untuk state, event, timer, dan animasi. Hindari duplikasi listener, race condition, closure usang, timer yatim, kebocoran memori, serta perubahan state setelah komponen dilepas.',
-      '- Semua listener harus memiliki lifecycle yang jelas. Bersihkan listener, timeout, interval, observer, pointer capture, dan objek Animation pada setiap jalur keluar.',
-      '- Animasi harus konsisten, singkat, dan terasa natural. Prioritaskan transform dan opacity; hindari animasi layout seperti width, height, top, left, margin, atau properti yang memicu layout berulang.',
-      '- Gunakan easing yang konsisten dan durasi yang proporsional. Jangan memakai bouncing berlebihan, efek berkilau, animasi dekoratif tanpa fungsi, atau transisi yang membuat antarmuka terasa lambat.',
-      '- Menu Pengaturan harus memiliki satu sumber state, satu pemicu, satu panel, dan satu alur penutupan; cegah menu ganda, state aria yang tidak sinkron, serta event listener yang terpasang berulang.',
-      '- Pastikan menu tetap berada dalam viewport pada layar kecil, memiliki kontras yang memadai, dan tidak terpotong oleh ancestor dengan overflow atau stacking context yang keliru.',
-      '- Hormati prefers-reduced-motion tanpa menghilangkan fungsi atau aksesibilitas. Jangan mengandalkan animasi sebagai satu-satunya pemicu logika.',
-      '- Antarmuka wajib rapi pada lebar 320px hingga desktop: tidak ada horizontal overflow, teks terpotong tanpa alasan, tombol saling menimpa, safe-area terabaikan, atau area sentuh terlalu kecil.',
-      '- Gunakan HTML semantik, label input yang terhubung, nama aksesibel, status aria yang tepat, urutan fokus logis, dan indikator fokus yang jelas. Jangan mengorbankan aksesibilitas demi animasi.',
-      '- Jaga keamanan: jangan gunakan eval atau Function, jangan menyisipkan input pengguna melalui innerHTML, validasi data sebelum digunakan, dan gunakan textContent untuk teks dinamis.',
-      '- Optimalkan kinerja: hindari pekerjaan berat di main thread, query DOM berulang, layout thrashing, listener global yang tidak perlu, dan pemuatan aset yang tidak digunakan.',
-      '- Konsistenkan format kode, penamaan, indentasi, struktur file, komentar, dan pesan error. Hapus kode mati hanya setelah memastikan tidak dipakai fitur lain.',
-      '- Jika ada konflik antara efek visual, kompatibilitas, aksesibilitas, dan kestabilan, prioritaskan kestabilan, kompatibilitas, lalu aksesibilitas; efek visual adalah prioritas terakhir.',
-      '',
-      'PROSES WAJIB SEBELUM MENJAWAB',
-      '1. Baca seluruh kode website saya dan catat semua file, path, fitur, dan semua elemen Install yang ada',
-      '2. Implementasikan satu menu Pengaturan global melalui ikon tiga titik dan tempatkan satu tindakan Install di dalamnya; bersihkan seluruh akses Install duplikat tanpa menghapus fungsi instalasi',
-      '3. Periksa ulang satu per satu: sintaks, tanda kurung dan kutip, JSON valid, nama variabel, urutan pemuatan skrip, kecocokan semua path, dan tidak ada sisa kode tombol lama',
-      '4. Verifikasi alur: menu tiga titik dapat dibuka/ditutup dengan mouse, sentuhan, Escape, dan klik di luar; satu tindakan Install bekerja pada browser yang mendukung prompt serta menampilkan panduan manual pada Safari/iOS dan browser lain yang belum mendukung. Pastikan tidak ada tombol Install duplikat.',
-      '5. Perbaiki semua temuan, lalu ulangi pemeriksaan sampai seluruh pemeriksaan yang dapat dilakukan lulus. Jangan mengklaim pengujian browser/perangkat telah dilakukan jika memang tidak dijalankan',
-      '6. Lakukan audit akhir: konsistensi nama file dan path, validitas JSON, urutan pemuatan skrip, event listener, timer, cleanup, aksesibilitas, responsive layout, keamanan input, dan regresi fitur lama',
-      '7. Jika lingkungan memungkinkan, jalankan pemeriksaan sintaks, validasi HTML/JSON, dan uji fungsional pada Chrome. Catat hasil aktual, termasuk yang belum dapat diuji',
-      '8. Baru kirim jawaban dengan ringkasan perubahan, daftar file, hasil pemeriksaan yang benar-benar dilakukan, keterbatasan yang masih ada, serta langkah uji manual yang spesifik',
-      '9. Audit kualitas prompt yang akan dipakai: pastikan tidak ada instruksi ganda yang bertentangan, istilah teknis konsisten, angka/durasi konsisten, urutan kerja logis, dan seluruh kriteria keberhasilan dapat diverifikasi.',
-      '10. Jangan menghapus persyaratan penting hanya untuk mempersingkat prompt. Jika perlu merapikan, pertahankan seluruh maksud teknis dan kelompokkan instruksi berdasarkan prioritas.',
-      '',
-      'KODE WEBSITE SAYA',
-      block
-    ].join('\n');
-  }
-  function fullBlock() { return '[tempel kode di sini]'; }
-  function shortBlock() { return '[tempel kode di sini]'; }
-  function colorize(text) {
-    return esc(text)
-      .replace(new RegExp('^(' + HEADINGS.map(function (h) { return h.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')$', 'gm'), '<span class="k">$1</span>')
-      .replace(/^\[(tempel kode di sini|\d+ file dilampirkan[^\n]*)\]$/gm, '<span class="p">[$1]</span>')
-      .replace(/\[(Nama Aplikasi|Warna Tema)\]/g, '<span class="p">[$1]</span>');
-  }
-
-  /* ---------- Render ---------- */
-  function setCheck(id, done, val) {
-    $('ck-' + id).classList.toggle('done', done);
-    $('ckv-' + id).textContent = val;
-  }
-
-  function renderPrompt() {
-    var name = $('appName').value.trim();
-    var color = $('themeName').value.trim();
-    var hex = lookup(color) || DEFAULT;
-    var fg = onColor(hex);
-
-    updatePhone(name, hex, fg);
-
-    plainFull = build(name || '[Nama Aplikasi]', color || '[Warna Tema]', fullBlock());
-    $('output').innerHTML = colorize(build(name || '[Nama Aplikasi]', color || '[Warna Tema]', shortBlock()));
-    $('chChars').textContent = plainFull.length.toLocaleString('id-ID') + ' karakter';
-    $('footNote').textContent = 'Ganti teks kuning dengan kode website Anda sebelum mengirim ke AI.';
-
-    $$('.sw').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-n') === color.toLowerCase()); });
-
-    var okName = !!name, okColor = !!color;
-    setCheck('name', okName, name ? trunc(name, 16) : 'Belum diisi');
-    setCheck('color', okColor, color || 'Belum diisi');
-    var n = (okName ? 1 : 0) + (okColor ? 1 : 0);
-    $('pv-s').textContent = n + ' dari 2 siap';
-  }
-  function renderAll() { renderPrompt(); }
-
-  /* ---------- Isian tidak disimpan otomatis ---------- */
-  function save() {}
-  function restore() { try { localStorage.removeItem('pps:v1'); } catch (e) {} }
-
-  /* ---------- Events ---------- */
-  COLORS.forEach(function (p) {
-    var b = document.createElement('button');
-    b.type = 'button'; b.className = 'sw';
-    b.setAttribute('data-n', p.n.toLowerCase());
-    b.setAttribute('aria-label', 'Warna ' + p.n);
-    b.innerHTML = '<svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" fill="' + p.c + '"/><path class="tk" d="M6.4 11.4l3.2 3.2 6-6.4" stroke="' + onColor(p.c) + '"/></svg>' + p.n;
-    b.addEventListener('click', function () { $('themeName').value = p.n.toLowerCase(); renderPrompt(); save(); });
-    $('swatches').appendChild(b);
-  });
-  $('appName').addEventListener('input', function () { renderPrompt(); save(); });
-  $('themeName').addEventListener('input', function () { renderPrompt(); save(); });
+    <div class="yt-adm-actions" id="ytAdmActions" hidden>
+      <button type="button" class="yt-btn primary" id="ytAdmSave">Tambah kunci</button>
+    </div>
 
 
-  /* ---------- Toast ---------- */
-  var toastTimer;
-  function toast(msg) {
-    $('toastText').textContent = msg;
-    $('toast').classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { $('toast').classList.remove('show'); }, 2200);
-  }
+    <div class="yt-cf" id="ytAdmConfirm" role="alertdialog" aria-modal="true" aria-labelledby="ytCfTitle" aria-describedby="ytCfText">
+      <div class="yt-cf-sheet">
+        <div class="yt-cf-ico" id="ytCfIco"></div>
+        <h4 id="ytCfTitle">Yakin ingin menghapus?</h4>
+        <div class="yt-cf-key" id="ytCfKey"></div>
+        <p id="ytCfText">API key ini akan dihapus dari database dan tidak dipakai lagi oleh semua pengguna. Tindakan ini tidak dapat dibatalkan.</p>
+        <div class="yt-cf-actions">
+          <button type="button" class="yt-btn" id="ytCfNo">Batal</button>
+          <button type="button" class="yt-btn danger" id="ytCfOk">Ya, hapus</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 
-  /* ---------- Salin ---------- */
-  var CHECK = '<path d="M20 6L9 17l-5-5"/>';
-  var COPY = '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>';
-  var timer;
-  function markCopied() {
-    $$('.copy-btn').forEach(function (b) {
-      b.classList.add('done');
-      b.querySelector('.copy-label').textContent = 'Tersalin';
-      b.querySelector('.copy-icon').innerHTML = CHECK;
-    });
-    toast('Prompt tersalin ke papan klip');
-    clearTimeout(timer);
-    timer = setTimeout(function () {
-      $$('.copy-btn').forEach(function (b) {
-        b.classList.remove('done');
-        b.querySelector('.copy-label').textContent = 'Salin prompt';
-        b.querySelector('.copy-icon').innerHTML = COPY;
-      });
-    }, 1800);
-  }
-  function doCopy() {
-    function fallback() {
-      var t = document.createElement('textarea');
-      t.value = plainFull; t.style.position = 'fixed'; t.style.opacity = '0';
-      document.body.appendChild(t); t.select();
-      try { document.execCommand('copy'); markCopied(); } catch (e) { toast('Gagal menyalin, salin manual dari kotak prompt'); }
-      document.body.removeChild(t);
-    }
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(plainFull).then(markCopied, fallback);
-    else fallback();
-  }
-  $$('.copy-btn').forEach(function (b) { b.addEventListener('click', doCopy); });
-  var revealed = false;
-  function reveal() {
-    revealed = true;
-    syncGate();
-    doCopy();
-  }
-  function syncGate() {
-    $('promptGate').hidden = revealed;
-    $('promptView').hidden = !revealed;
-  }
-  $('viewCopy').addEventListener('click', reveal);
-  $('gateBtn').addEventListener('click', reveal);
-
-  /* ---------- Menu aplikasi dan instalasi PWA ---------- */
-  (function setupAppMenu() {
-    var trigger = $('appMenuTrigger');
-    var panel = $('appMenuPanel');
-    var installButton = $('appInstallAction');
-    var installLabel = $('appInstallLabel');
-    var installDetail = $('appInstallDetail');
-    var installState = $('appInstallState');
-    var note = $('appInstallNote');
-    if (!trigger || !panel || !window.PWAInstall) return;
-
-    function openMenu() {
-      panel.hidden = false;
-      trigger.setAttribute('aria-expanded', 'true');
-    }
-    function closeMenu(returnFocus) {
-      panel.hidden = true;
-      trigger.setAttribute('aria-expanded', 'false');
-      if (returnFocus) trigger.focus();
-    }
-    function refreshInstallRow() {
-      var api = window.PWAInstall;
-      note.hidden = true;
-      if (api.isStandalone()) {
-        installLabel.textContent = 'Aplikasi sudah terpasang';
-        installDetail.textContent = 'Aplikasi berjalan dalam mode aplikasi';
-        installState.textContent = 'TERPASANG';
-        installState.classList.add('ready');
-        installButton.disabled = true;
-      } else {
-        installLabel.textContent = 'Install aplikasi';
-        installDetail.textContent = api.canPrompt() ? 'Pasang aplikasi langsung ke perangkat' : 'Lihat cara memasang aplikasi di perangkat';
-        installState.textContent = api.canPrompt() ? 'SIAP' : 'PETUNJUK';
-        installState.classList.toggle('ready', api.canPrompt());
-        installButton.disabled = false;
-      }
-    }
-    trigger.addEventListener('click', function () {
-      if (panel.hidden) openMenu(); else closeMenu(false);
-    });
-    document.addEventListener('click', function (event) {
-      if (!panel.hidden && !event.target.closest('#appMenuWrap')) closeMenu(false);
-    });
-    document.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape' && !panel.hidden) { event.preventDefault(); closeMenu(true); }
-    });
-    installButton.addEventListener('click', function () {
-      var api = window.PWAInstall;
-      if (api.isStandalone()) { refreshInstallRow(); return; }
-      if (api.isIOS) {
-        note.textContent = 'Untuk memasang di iPhone atau iPad: buka menu Bagikan pada Safari, lalu pilih “Tambahkan ke Layar Utama”.';
-        note.hidden = false;
-        return;
-      }
-      if (api.canPrompt()) {
-        installDetail.textContent = 'Menunggu konfirmasi dari browser…';
-        api.install().then(function (result) {
-          if (result === 'accepted') {
-            installDetail.textContent = 'Permintaan pemasangan diterima browser.';
-            installState.textContent = 'DIPROSES';
-          } else if (result === 'dismissed') {
-            installDetail.textContent = 'Pemasangan dibatalkan. Anda dapat mencoba lagi.';
-            refreshInstallRow();
-          } else {
-            installDetail.textContent = 'Browser belum dapat memulai pemasangan. Coba menu browser.';
-            installState.textContent = 'PETUNJUK';
-          }
-        });
-      } else {
-        note.textContent = 'Opsi pemasangan belum diberikan oleh browser. Pastikan situs dibuka melalui HTTPS dan memenuhi persyaratan PWA. Pada browser yang mendukungnya, buka menu browser lalu pilih “Install app” atau “Tambahkan ke layar utama”.';
-        note.hidden = false;
-      }
-    });
-    window.addEventListener('pwa-install-state', refreshInstallRow);
-    refreshInstallRow();
-  })();
-
-  /* ---------- PWA: service worker ---------- */
-  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-    navigator.serviceWorker.register('./sw.js').catch(function (error) {
-      console.error('Pendaftaran service worker gagal:', error);
-    });
-  }
-
-  restore();
-  syncGate();
-  buildGrid();
-  renderAll();
-})();
-</script>
+<script src="js/youtube-config.js?v=1.7.76"></script>
+<script src="js/youtube.js?v=1.7.76"></script>
+<script src="js/gemini.js?v=1.7.76"></script>
 </body>
+
 </html>
