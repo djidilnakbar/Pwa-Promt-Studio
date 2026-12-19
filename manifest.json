@@ -1,20 +1,17 @@
 {
   "id": "./",
-  "name": "prompt PWA",
-  "short_name": "prompt PWA",
-  "description": "Buat prompt AI untuk mengubah website Anda menjadi aplikasi PWA yang bisa diinstal.",
+  "name": "ScriptLoaderGenerator",
+  "short_name": "ScriptLoader",
+  "description": "Kelola dan tampilkan script loadstring dengan rapi.",
   "lang": "id",
   "dir": "ltr",
-  "start_url": "./index.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#ffffff",
   "theme_color": "#ffffff",
-  "categories": [
-    "productivity",
-    "developer"
-  ],
+  "prefer_related_applications": false,
   "icons": [
     {
       "src": "icons/icon-192.png",
@@ -33,19 +30,12 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
-    },
-    {
-      "src": "icons/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
     }
   ],
   "related_applications": [
     {
       "platform": "webapp",
-      "url": "manifest.webmanifest"
+      "url": "manifest.json"
     }
-  ],
-  "prefer_related_applications": false
+  ]
 }
