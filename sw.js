@@ -2,7 +2,7 @@
 'use strict';
 
 var CACHE_PREFIX = 'prompt-pwa-';
-var CACHE_VERSION = 'v3.0.7';
+var CACHE_VERSION = 'v3.0.8';
 var SHELL_CACHE = CACHE_PREFIX + 'shell-' + CACHE_VERSION;
 
 /* Wajib: satu kegagalan membuat install gagal agar terlihat saat pengujian. */
