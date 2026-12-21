@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "promptPWA",
-  "short_name": "promptPWA",
+  "name": "prompt PWA",
+  "short_name": "prompt PWA",
   "description": "Buat prompt AI untuk mengubah website Anda menjadi aplikasi PWA yang bisa diinstal.",
   "lang": "id",
   "dir": "ltr",
@@ -10,7 +10,7 @@
   "display": "standalone",
   "orientation": "any",
   "background_color": "#ffffff",
-  "theme_color": "#1d3fbf",
+  "theme_color": "#ffffff",
   "categories": [
     "productivity",
     "developer"
