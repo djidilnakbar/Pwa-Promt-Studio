@@ -24,9 +24,10 @@
 (function () {
   'use strict';
   var KEY = 'pwa-installed-v2';
-  var ANN_KEY = 'pwa-installed-announced';
+  var ANN_KEY = 'pwa-installed-announced-session';
   var announcedMem = false;
-  var announcedSession = false;
+  var newAnnounced = false;
+  var existingTimer = 0;
   var pollTimer = 0;
   var RECOVERY_KEY = 'pwa-recovery-done';
   var deferredPrompt = null;
@@ -43,24 +44,35 @@
   function readFlag() { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } }
   function writeFlag(on) { try { if (on) localStorage.setItem(KEY, '1'); else localStorage.removeItem(KEY); } catch (e) {} }
   function notify() { window.dispatchEvent(new CustomEvent('pwa-install-state')); }
+  /* Penanda pengumuman hanya per sesi tab (sessionStorage) dengan cadangan memori; tidak pernah permanen. */
   function readAnn() {
     if (announcedMem) return true;
-    try { if (localStorage.getItem(ANN_KEY) === '1') return true; } catch (e) {}
     try { if (sessionStorage.getItem(ANN_KEY) === '1') return true; } catch (e) {}
     return false;
   }
   function writeAnn(on) {
     announcedMem = !!on;
-    try { if (on) localStorage.setItem(ANN_KEY, '1'); else localStorage.removeItem(ANN_KEY); } catch (e) {}
     try { if (on) sessionStorage.setItem(ANN_KEY, '1'); else sessionStorage.removeItem(ANN_KEY); } catch (e) {}
   }
-  /* Satu-satunya jalur pengumuman berhasil terpasang. kind: 'new' (baru dipasang) atau 'existing' (sudah ada di perangkat). */
-  function announce(kind) {
-    if (announcedSession) return;
-    if (kind !== 'new' && readAnn()) return;
-    announcedSession = true;
+  /* Satu-satunya jalur pengumuman berhasil terpasang. Hanya mengantre state bersama lalu mengirim event;
+     toast ditampilkan oleh UI, yang menulis penanda lewat ackAnnounced setelah toast benar-benar tampil. */
+  function announceInstalled(kind) {
+    var api = window.PWAInstall;
+    if (!api) return;
+    if (kind === 'new') {
+      if (newAnnounced) return;
+      api.pending = 'new';
+    } else {
+      if (api.pending === 'new' || readAnn()) return;
+      api.pending = 'existing';
+    }
+    try { window.dispatchEvent(new CustomEvent('pwa-installed-announce', { detail: { kind: api.pending } })); } catch (e) {}
+  }
+  function ackAnnounced(kind) {
+    var api = window.PWAInstall;
+    if (api) api.pending = null;
+    if (kind === 'new') newAnnounced = true;
     writeAnn(true);
-    window.dispatchEvent(new CustomEvent('pwa-installed-announce', { detail: { kind: kind } }));
   }
   function stopPoll() { clearInterval(pollTimer); pollTimer = 0; }
   /* Konfirmasi cadangan setelah pengguna menerima prompt: appinstalled tidak selalu menyala. */
@@ -80,7 +92,7 @@
     setProcessing(false);
     writeFlag(true);
     notify();
-    announce('new');
+    announceInstalled('new');
   }
   function modeMatch(mode) { try { return !!(window.matchMedia && window.matchMedia('(display-mode: ' + mode + ')').matches); } catch (e) { return false; } }
 
@@ -107,11 +119,17 @@
   }
   /* Aplikasi sudah ada di perangkat saat halaman dibuka di tab browser: umumkan sekali, setelah dicek ulang. */
   function scheduleExisting() {
-    if (runningAsApp() || announcedSession || readAnn()) return;
-    setTimeout(function () {
+    if (runningAsApp() || existingTimer || readAnn()) return;
+    existingTimer = setTimeout(function () {
+      existingTimer = 0;
       if (runningAsApp() || deferredPrompt || processing || !isInstalled()) return;
-      announce('existing');
+      announceInstalled('existing');
     }, 1500);
+  }
+  /* Dibuka dari ikon terpasang: deteksi pasti, tanpa jeda; tampil satu kali per peluncuran (penanda sesi). */
+  function announceStandalone() {
+    if (!runningAsApp() || readAnn()) return;
+    announceInstalled('existing');
   }
   function setProcessing(on) {
     processing = on;
@@ -136,6 +154,9 @@
     loadedAt: loadedAt,
     isStandalone: isInstalled,
     isInstalled: isInstalled,
+    pending: null,
+    ackAnnounced: ackAnnounced,
+    announceInstalled: announceInstalled,
     isProcessing: function () { return processing; },
     canPrompt: function () { return !!deferredPrompt && !isInstalled(); },
     recheck: function () { checkRelated(); notify(); },
@@ -165,22 +186,28 @@
     stopPoll();
     writeFlag(false);
     writeAnn(false);
-    announcedSession = false;
+    newAnnounced = false;
+    clearTimeout(existingTimer); existingTimer = 0;
+    if (window.PWAInstall) window.PWAInstall.pending = null;
     notify();
   });
   window.addEventListener('appinstalled', function () { confirmInstalled(); });
-  window.addEventListener('pageshow', function () { checkRelated(); notify(); });
+  window.addEventListener('pageshow', function () { checkRelated(); announceStandalone(); if (!runningAsApp() && readFlag()) scheduleExisting(); notify(); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { checkRelated(); notify(); } });
   if (window.matchMedia) {
     ['standalone', 'fullscreen', 'minimal-ui', 'window-controls-overlay'].forEach(function (mode) {
       try {
         var q = window.matchMedia('(display-mode: ' + mode + ')');
-        if (q.addEventListener) q.addEventListener('change', notify);
-        else if (q.addListener) q.addListener(notify);
+        var onMode = function () {
+          if (processing && runningAsApp()) { confirmInstalled(); return; }
+          notify();
+        };
+        if (q.addEventListener) q.addEventListener('change', onMode);
+        else if (q.addListener) q.addListener(onMode);
       } catch (e) {}
     });
   }
-  if (runningAsApp()) writeFlag(true);
+  if (runningAsApp()) { writeFlag(true); announceStandalone(); }
   checkRelated();
   if (!runningAsApp() && readFlag()) scheduleExisting();
 
@@ -1112,7 +1139,8 @@
   /* ---------- Toast premium: satu fungsi, satu elemen, satu timer, satu state ---------- */
   var ICONS = {
     success: '<svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>',
-    info: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    info: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg>',
     error: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16.5h.01"/></svg>',
     download: '<svg viewBox="0 0 24 24"><path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg>',
     share: '<svg viewBox="0 0 24 24"><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/><path d="M6 12v7a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-7"/></svg>'
@@ -1273,7 +1301,27 @@
     if (!btn || !api) return;
     var SEEN_KEY = 'pwa-install-toast-seen';
     var memSeen = false, tapAt = 0, rendered = false;
-    var IOS_SUB = 'Ketuk Bagikan, lalu Tambah ke Layar Utama';
+
+    /* Katalog teks notifikasi: satu-satunya sumber teks toast install. */
+    var TEXTS = {
+      invite:            { title: 'Pasang aplikasi ini', sub: 'Akses cepat dari layar utama', icon: 'download', action: 'Install' },
+      inviteIOS:         { title: 'Pasang aplikasi ini', sub: 'Ketuk Bagikan, lalu Tambah ke Layar Utama', icon: 'share' },
+      installing:        { title: 'Memasang aplikasi', sub: 'Ikuti dialog pemasangan browser', icon: 'download' },
+      cancelled:         { title: 'Instalasi dibatalkan', icon: 'clock' },
+      failed:            { title: 'Pemasangan tidak dapat dimulai', icon: 'error', kind: 'error' },
+      installedNew:      { title: 'Aplikasi berhasil diinstal', sub: 'Buka dari layar utama perangkat Anda', icon: 'success' },
+      installedExisting: { title: 'Aplikasi berhasil terpasang', sub: 'Aplikasi sudah ada di perangkat Anda', icon: 'success' },
+      preparing:         { title: 'Menyiapkan pemasangan', sub: 'Ketuk tombol Download lagi sebentar lagi', icon: 'info' },
+      ready:             { title: 'Siap dipasang', sub: 'Ketuk Install untuk melanjutkan', icon: 'download', action: 'Install' },
+      openChrome:        { title: 'Membuka di Chrome', sub: 'Ketuk tombol Download lagi di Chrome', icon: 'info' },
+      unsupported:       { title: 'Install belum tersedia di browser ini', icon: 'error', kind: 'error' }
+    };
+    function say(key, run) {
+      var t = TEXTS[key];
+      var o = { title: t.title, sub: t.sub, icon: t.icon, kind: t.kind };
+      if (t.action && run) o.action = { label: t.action, run: run };
+      showToast(o);
+    }
 
     function seen() {
       if (memSeen) return true;
@@ -1305,17 +1353,17 @@
 
     function notReady() {
       if (api.isInApp) {
-        showToast({ title: 'Membuka di Chrome', sub: 'Ketuk tombol Download lagi di Chrome', icon: 'info' });
+        say('openChrome');
         api.openInChrome();
         return;
       }
-      if (api.isIOS) { showToast({ title: 'Pasang aplikasi ini', sub: IOS_SUB, icon: 'share' }); return; }
+      if (api.isIOS) { say('inviteIOS'); return; }
       if (!api.supportsPrompt && Date.now() - api.loadedAt > 8000) {
-        showToast({ title: 'Install belum tersedia di browser ini', kind: 'error' });
+        say('unsupported');
         return;
       }
       tapAt = Date.now();
-      showToast({ title: 'Menyiapkan pemasangan', sub: 'Ketuk tombol Download lagi sebentar lagi', icon: 'info' });
+      say('preparing');
     }
 
     function startInstall() {
@@ -1324,10 +1372,10 @@
       btn.disabled = true;
       btn.setAttribute('aria-busy', 'true');
       var pending = api.install();
-      showToast({ title: 'Memasang aplikasi', sub: 'Ikuti dialog pemasangan browser', icon: 'download' });
+      say('installing');
       pending.then(function (result) {
-        if (result === 'dismissed') showToast({ title: 'Instalasi dibatalkan', icon: 'info' });
-        else if (result === 'unavailable') showToast({ title: 'Pemasangan tidak dapat dimulai', kind: 'error' });
+        if (result === 'dismissed') say('cancelled');
+        else if (result === 'unavailable') say('failed');
         render();
       });
     }
@@ -1337,8 +1385,8 @@
       if (!(api.canPrompt() || api.isIOS)) return;
       if (document.visibilityState !== 'visible') return;
       markSeen();
-      if (api.isIOS) showToast({ title: 'Pasang aplikasi ini', sub: IOS_SUB, icon: 'share' });
-      else showToast({ title: 'Pasang aplikasi ini', sub: 'Akses cepat dari layar utama', icon: 'download', action: { label: 'Install', run: startInstall } });
+      if (api.isIOS) say('inviteIOS');
+      else say('invite', startInstall);
     }
 
     function onState() {
@@ -1348,7 +1396,7 @@
         if (api.canPrompt() && recent) {
           tapAt = 0;
           markSeen();
-          showToast({ title: 'Siap dipasang', sub: 'Ketuk Install untuk melanjutkan', icon: 'download', action: { label: 'Install', run: startInstall } });
+          say('ready', startInstall);
           return;
         }
         if (!recent) tapAt = 0;
@@ -1358,26 +1406,18 @@
 
     btn.addEventListener('click', startInstall);
     window.addEventListener('pwa-install-state', onState);
-    var pendingAnn = null;
     function showInstalled(kind) {
       render();
-      showToast({
-        title: 'Aplikasi berhasil terpasang',
-        sub: kind === 'existing' ? 'Aplikasi sudah ada di perangkat Anda' : 'Buka dari layar utama perangkat Anda',
-        icon: 'success'
-      });
+      say(kind === 'existing' ? 'installedExisting' : 'installedNew');
+      api.ackAnnounced(kind);
     }
     function flushInstalled() {
-      if (!pendingAnn || !rendered || document.visibilityState !== 'visible') return;
-      var kind = pendingAnn;
-      pendingAnn = null;
+      var kind = api.pending;
+      if (!kind || !rendered || document.visibilityState !== 'visible') return;
+      api.pending = null;
       showInstalled(kind);
     }
-    window.addEventListener('pwa-installed-announce', function (e) {
-      var kind = e && e.detail && e.detail.kind === 'existing' ? 'existing' : 'new';
-      if (pendingAnn !== 'new') pendingAnn = kind;
-      flushInstalled();
-    });
+    window.addEventListener('pwa-installed-announce', flushInstalled);
     document.addEventListener('visibilitychange', flushInstalled);
     render();
     requestAnimationFrame(function () {
