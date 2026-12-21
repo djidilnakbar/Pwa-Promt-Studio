@@ -23,7 +23,7 @@
 /* PWA inti: dijalankan paling awal, sinkron, sebelum skrip lain. */
 (function () {
   'use strict';
-  var KEY = 'pwa-installed';
+  var KEY = 'pwa-installed-v2';
   var RECOVERY_KEY = 'pwa-recovery-done';
   var deferredPrompt = null;
   var relatedInstalled = false;
@@ -43,7 +43,7 @@
 
   function runningAsApp() {
     return modeMatch('standalone') || modeMatch('fullscreen') || modeMatch('minimal-ui') || modeMatch('window-controls-overlay') ||
-      navigator.standalone === true || (document.referrer || '').indexOf('android-app://') === 0;
+      navigator.standalone === true;
   }
   /* Satu-satunya sumber kebenaran status terpasang. */
   function isInstalled() {
@@ -66,7 +66,17 @@
     if (on) processingTimer = setTimeout(function () { processing = false; notify(); }, 30000);
   }
 
+  /* Aplikasi Google / WebView tidak selalu bisa memasang PWA: arahkan ke Chrome. */
+  var isInApp = /android/i.test(navigator.userAgent) && (/; wv\)|GSA\//.test(navigator.userAgent) ||
+    (document.referrer || '').indexOf('android-app://com.google.android.googlequicksearchbox') === 0);
+  function openInChrome() {
+    location.href = 'intent://' + location.host + location.pathname + location.search +
+      '#Intent;scheme=https;package=com.android.chrome;end';
+  }
+
   window.PWAInstall = {
+    isInApp: isInApp,
+    openInChrome: openInChrome,
     isIOS: isIOS,
     supportsPrompt: supportsPrompt,
     loadedAt: loadedAt,
@@ -865,7 +875,9 @@
       'Jangan mengubah tinggi header, menggeser layout, atau mengubah hierarki navigasi tanpa alasan teknis yang kuat. Hapus tombol, tautan, atau banner Install lama hanya setelah fungsinya dipindahkan ke tombol Download dan terbukti berjalan, lalu rapikan CSS dan JavaScript yang tidak terpakai.',
       '',
       'ATURAN PERILAKU INSTALL DAN DETEKSI TERPASANG (WAJIB)',
-      '- Buat satu fungsi isInstalled() sebagai satu-satunya sumber kebenaran status terpasang. Fungsi ini memeriksa secara berlapis: (a) matchMedia untuk display-mode standalone, fullscreen, minimal-ui, dan window-controls-overlay; (b) navigator.standalone untuk iOS; (c) document.referrer berawalan android-app://; (d) navigator.getInstalledRelatedApps() bila tersedia, dibungkus try/catch dan penanganan Promise, yang dapat mengenali aplikasi terpasang walau halaman dibuka di tab browser; (e) penanda localStorage (misalnya pwa-installed) yang ditulis saat event appinstalled atau saat userChoice accepted, dibungkus try/catch.',
+      '- Buat satu fungsi isInstalled() sebagai satu-satunya sumber kebenaran status terpasang. Fungsi ini memeriksa secara berlapis: (a) matchMedia untuk display-mode standalone, fullscreen, minimal-ui, dan window-controls-overlay; (b) navigator.standalone untuk iOS; (d) navigator.getInstalledRelatedApps() bila tersedia, dibungkus try/catch dan penanganan Promise, yang dapat mengenali aplikasi terpasang walau halaman dibuka di tab browser; (e) penanda localStorage (misalnya pwa-installed) yang ditulis saat event appinstalled atau saat userChoice accepted, dibungkus try/catch.',
+      '- DILARANG menganggap aplikasi terpasang hanya karena document.referrer berawalan android-app://. Referrer itu juga muncul saat website dibuka dari aplikasi Google (hasil pencarian), sehingga tombol Install hilang padahal aplikasi belum terpasang.',
+      '- Tombol Install WAJIB tetap tampil di aplikasi Google, Google Search, dan browser dalam aplikasi lain (WebView). Deteksi lewat userAgent berisi "; wv)" atau "GSA/", atau referrer android-app://com.google.android.googlequicksearchbox. Bila di Android, deferredPrompt belum ada, dan kondisi itu terpenuhi, klik tombol membuka halaman yang sama di Chrome memakai URL intent://HOST/PATH#Intent;scheme=https;package=com.android.chrome;end disertai toast singkat.',
       '- Event beforeinstallprompt yang berhasil menyala adalah bukti bahwa aplikasi BELUM terpasang: pada saat itu hapus penanda localStorage yang usang dan tampilkan Install sebagai aktif. Dengan begitu aplikasi yang sudah dihapus dari perangkat dapat dipasang lagi.',
       '- Jalankan ulang pengecekan saat halaman dimuat, pageshow, visibilitychange, appinstalled, perubahan display-mode, dan tepat sebelum prompt() dipanggil. Perbarui tampilan tombol dari satu fungsi render yang sama.',
       '- Jika isInstalled() bernilai benar: tombol Download HILANG otomatis sesuai SIKLUS TAMPIL TOMBOL DOWNLOAD sehingga prompt() tidak mungkin dipicu. Pengguna tidak boleh bisa menginstal lagi aplikasi yang sudah ada di perangkat.',
@@ -1185,6 +1197,11 @@
     }
 
     function notReady() {
+      if (api.isInApp) {
+        showToast({ title: 'Membuka di Chrome', sub: 'Ketuk tombol Download lagi di Chrome', icon: 'info' });
+        api.openInChrome();
+        return;
+      }
       if (api.isIOS) { showToast({ title: 'Pasang aplikasi ini', sub: IOS_SUB, icon: 'share' }); return; }
       if (!api.supportsPrompt && Date.now() - api.loadedAt > 8000) {
         showToast({ title: 'Install belum tersedia di browser ini', kind: 'error' });
