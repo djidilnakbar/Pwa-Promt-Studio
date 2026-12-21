@@ -24,10 +24,6 @@
 (function () {
   'use strict';
   var KEY = 'pwa-installed-v2';
-  var ANN_KEY = 'pwa-installed-announced-session';
-  var announcedMem = false;
-  var newAnnounced = false;
-  var existingTimer = 0;
   var pollTimer = 0;
   var acceptedAt = 0, settleTimer = 0;
   var GRACE_MS = 6000, SETTLE_MS = 1500, FALLBACK_TRIES = 15;
@@ -46,41 +42,11 @@
   function readFlag() { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } }
   function writeFlag(on) { try { if (on) localStorage.setItem(KEY, '1'); else localStorage.removeItem(KEY); } catch (e) {} }
   function notify() { window.dispatchEvent(new CustomEvent('pwa-install-state')); }
-  /* Penanda pengumuman hanya per sesi tab (sessionStorage) dengan cadangan memori; tidak pernah permanen. */
-  function readAnn() {
-    if (announcedMem) return true;
-    try { if (sessionStorage.getItem(ANN_KEY) === '1') return true; } catch (e) {}
-    return false;
-  }
-  function writeAnn(on) {
-    announcedMem = !!on;
-    try { if (on) sessionStorage.setItem(ANN_KEY, '1'); else sessionStorage.removeItem(ANN_KEY); } catch (e) {}
-  }
-  /* Satu-satunya jalur pengumuman berhasil terpasang. Hanya mengantre state bersama lalu mengirim event;
-     toast ditampilkan oleh UI, yang menulis penanda lewat ackAnnounced setelah toast benar-benar tampil. */
-  function announceInstalled(kind) {
-    var api = window.PWAInstall;
-    if (!api) return;
-    if (kind === 'new') {
-      if (newAnnounced) return;
-      api.pending = 'new';
-    } else {
-      if (api.pending === 'new' || readAnn()) return;
-      api.pending = 'existing';
-    }
-    try { window.dispatchEvent(new CustomEvent('pwa-installed-announce', { detail: { kind: api.pending } })); } catch (e) {}
-  }
-  function ackAnnounced(kind) {
-    var api = window.PWAInstall;
-    if (api) api.pending = null;
-    if (kind === 'new') newAnnounced = true;
-    writeAnn(true);
-  }
   function stopPoll() { clearInterval(pollTimer); pollTimer = 0; }
   /* Setelah pengguna menerima dialog: tunggu sampai aplikasi benar-benar ada di perangkat. Dicek tiap 1 detik lewat
      getInstalledRelatedApps() dan display-mode; appinstalled juga bisa mengonfirmasi lebih dulu. Cadangan: bila belum
      ada sinyal setelah 15 detik, pemasangan yang sudah diterima browser dianggap selesai. Sinyal getInstalledRelatedApps
-     baru dipercaya setelah masa tunggu 6 detik, dan setiap konfirmasi diberi jeda 1,5 detik sebelum toast tampil. */
+     baru dipercaya setelah masa tunggu 6 detik, dan setiap konfirmasi diberi jeda 1,5 detik sebelum tombol Download disembunyikan. */
   function startConfirmPoll() {
     stopPoll();
     var tries = 0;
@@ -91,8 +57,7 @@
       checkRelated();
     }, 1000);
   }
-  /* Aplikasi terkonfirmasi ada di perangkat: toast berhasil terpasang tampil di halaman website (tab browser),
-     tanpa menunggu aplikasi dibuka dari ikon. */
+  /* Aplikasi terkonfirmasi ada di perangkat: tombol Download disembunyikan otomatis, tanpa notifikasi. */
   function confirmInstalled() {
     stopPoll();
     if (settleTimer) return;
@@ -106,7 +71,6 @@
     setProcessing(false);
     writeFlag(true);
     notify();
-    announceInstalled('new');
   }
   function modeMatch(mode) { try { return !!(window.matchMedia && window.matchMedia('(display-mode: ' + mode + ')').matches); } catch (e) { return false; } }
 
@@ -131,20 +95,10 @@
           return;
         }
         if (found !== relatedInstalled) { relatedInstalled = found; notify(); }
-        if (found) scheduleExisting();
       }).catch(function () {});
     } catch (e) {}
   }
-  /* Aplikasi sudah ada di perangkat saat halaman dibuka di tab browser: umumkan sekali, setelah dicek ulang. */
-  function scheduleExisting() {
-    if (runningAsApp() || existingTimer || readAnn()) return;
-    existingTimer = setTimeout(function () {
-      existingTimer = 0;
-      if (runningAsApp() || deferredPrompt || processing || !isInstalled()) return;
-      announceInstalled('existing');
-    }, 1500);
-  }
-  /* Dibuka dari ikon terpasang (mode standalone): hanya menulis penanda status terpasang. Tidak ada toast di mode aplikasi. */
+  /* Dibuka dari ikon terpasang (mode standalone): hanya menulis penanda status terpasang. Tanpa notifikasi apa pun. */
   function markStandalone() {
     if (runningAsApp()) writeFlag(true);
   }
@@ -171,9 +125,6 @@
     loadedAt: loadedAt,
     isStandalone: isInstalled,
     isInstalled: isInstalled,
-    pending: null,
-    ackAnnounced: ackAnnounced,
-    announceInstalled: announceInstalled,
     isProcessing: function () { return processing; },
     canPrompt: function () { return !!deferredPrompt && !isInstalled(); },
     recheck: function () { checkRelated(); notify(); },
@@ -202,15 +153,11 @@
     setProcessing(false);
     stopPoll();
     writeFlag(false);
-    writeAnn(false);
-    newAnnounced = false;
-    clearTimeout(existingTimer); existingTimer = 0;
     clearTimeout(settleTimer); settleTimer = 0;
-    if (window.PWAInstall) window.PWAInstall.pending = null;
     notify();
   });
   window.addEventListener('appinstalled', function () { confirmInstalled(); });
-  window.addEventListener('pageshow', function () { checkRelated(); markStandalone(); if (!runningAsApp() && readFlag()) scheduleExisting(); notify(); });
+  window.addEventListener('pageshow', function () { checkRelated(); markStandalone(); notify(); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { checkRelated(); notify(); } });
   if (window.matchMedia) {
     ['standalone', 'fullscreen', 'minimal-ui', 'window-controls-overlay'].forEach(function (mode) {
@@ -227,7 +174,6 @@
   }
   markStandalone();
   checkRelated();
-  if (!runningAsApp() && readFlag()) scheduleExisting();
 
   /* Service worker didaftarkan segera, tanpa menunggu load. */
   if (swSupported) {
@@ -464,48 +410,12 @@
   .checks li.done .ck path { opacity: 1; }
   .preview .btn { width: 100%; margin-top: 12px; }
 
-  /* ---------- Toast premium (satu komponen) ---------- */
-  .toast {
-    position: fixed; top: calc(env(safe-area-inset-top, 0px) + 12px);
-    left: calc(12px + env(safe-area-inset-left, 0px)); right: calc(12px + env(safe-area-inset-right, 0px));
-    bottom: auto; width: auto; height: auto; max-width: none; margin: 0; padding: 0; border: 0; background: transparent; overflow: visible;
-    z-index: 2147483647; display: flex; justify-content: center; pointer-events: none; visibility: hidden;
-  }
-  .toast.on { visibility: visible; }
-  .toast-card {
-    position: relative; overflow: hidden; width: 100%; max-width: 420px; display: flex; align-items: center; gap: 12px;
-    padding: 12px 14px 15px 12px; background: var(--surface); color: var(--ink); font-family: var(--font);
-    border: 1px solid var(--line-2); border-radius: 18px; pointer-events: auto; touch-action: none; cursor: grab;
-    -webkit-user-select: none; user-select: none; will-change: transform, opacity;
-    box-shadow: 0 1px 0 rgba(255,255,255,.9) inset, 0 2px 6px rgba(12,20,36,.06), 0 12px 32px -8px rgba(12,20,36,.22), 0 28px 56px -24px rgba(29,63,191,.28);
-  }
-  .toast-ic {
-    flex: 0 0 auto; width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center;
-    color: var(--on-accent); background: linear-gradient(145deg, var(--accent) 0%, var(--accent-deep) 100%);
-  }
-  .toast.err .toast-ic { background: linear-gradient(145deg, var(--danger) 0%, #7a1a12 100%); }
-  .toast-ic svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-  .toast-tx { flex: 1 1 auto; min-width: 0; }
-  .toast-t { font-size: 14px; font-weight: 700; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .toast-s { margin-top: 2px; font-size: 12.5px; line-height: 1.3; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .toast-s[hidden], .toast-act[hidden] { display: none; }
-  .toast-act {
-    position: relative; flex: 0 0 auto; min-height: 36px; padding: 0 16px; border: 0; border-radius: 999px; cursor: pointer;
-    background: var(--accent); color: var(--on-accent); font: 700 13px/1 var(--font);
-    transition: transform .16s ease, opacity .16s ease, box-shadow .16s ease;
-  }
-  .toast-act::after { content: ""; position: absolute; inset: -4px -2px; }
-  .toast-act:hover { box-shadow: 0 6px 14px -6px rgba(29,63,191,.5); }
-  .toast-act:active { transform: scale(.96); }
-  .toast-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--accent); transform-origin: left center; transform: scaleX(1); }
-  .toast.err .toast-bar { background: var(--danger); }
-
   /* ---------- Penyempurnaan interaksi dan rendering ---------- */
   button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
   button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
     outline: 3px solid var(--accent-ring); outline-offset: 3px;
   }
-  .card, .pv-card, .install, .toast-card { backface-visibility: hidden; }
+  .card, .pv-card, .install { backface-visibility: hidden; }
   .btn, .btn-line, .sw, .tab, .input { will-change: auto; }
   ::selection { color: var(--ink); background: rgba(29, 63, 191, .16); }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; } }
@@ -569,6 +479,7 @@
   .dl-btn:focus-visible { outline: 3px solid var(--accent-ring); outline-offset: 2px; }
   .dl-btn.ready { color: var(--accent); border-color: var(--accent-ring); }
   .dl-btn:disabled { cursor: progress; opacity: .6; }
+  .dl-btn[aria-disabled="true"] { cursor: default; opacity: .6; }
   @media (max-width: 520px) {
     .bar-in { gap: 10px; }
     .brand { min-width: 0; }
@@ -751,17 +662,6 @@
   </aside>
 </div>
 
-<div class="toast" id="toast" popover="manual">
-  <div class="toast-card" id="toastCard" role="status" aria-live="polite" aria-atomic="true">
-    <span class="toast-ic" id="toastIcon" aria-hidden="true"></span>
-    <div class="toast-tx">
-      <div class="toast-t" id="toastTitle"></div>
-      <div class="toast-s" id="toastSub" hidden></div>
-    </div>
-    <button type="button" class="toast-act" id="toastAct" hidden></button>
-    <span class="toast-bar" id="toastBar" aria-hidden="true"></span>
-  </div>
-</div>
 
 
 <script>
@@ -876,6 +776,7 @@
     'TOMBOL DOWNLOAD DI HEADER UNTUK INSTALL (WAJIB, SANGAT RAPI, PROFESIONAL, DAN MEWAH)',
     'ATURAN PERILAKU INSTALL DAN DETEKSI TERPASANG (WAJIB)',
     'PEMASANGAN PERTAMA TANPA REFRESH (WAJIB, ANTI GAGAL)',
+    'LARANGAN NOTIFIKASI (WAJIB, TANPA PENGECUALIAN)',
     'LARANGAN FITUR PERBARUI (WAJIB)',
     'STANDAR KUALITAS PROFESIONAL, KINERJA, DAN KERAPIAN (WAJIB)',
     'PROSES WAJIB SEBELUM MENJAWAB',
@@ -1005,6 +906,15 @@
       '- Kesiapan install tanpa pesan palsu: tidak ada pesan, toast, atau notifikasi apa pun. Selama event beforeinstallprompt belum datang tetapi browser mendukungnya, tombol Download tampil nonaktif (aria-disabled="true"); begitu event datang, listener memicu render yang sama sehingga tombol langsung aktif tanpa refresh. prompt() hanya boleh dipanggil dari klik pengguna, jangan dipanggil otomatis.',
       '- Pemulihan otomatis satu kali (satu-satunya pengecualian larangan memuat ulang halaman): bila (1) browser mendukung beforeinstallprompt, yaitu "onbeforeinstallprompt" in window, (2) aplikasi belum terpasang, (3) navigator.serviceWorker.controller kosong saat halaman dimuat (kunjungan pertama), (4) service worker sudah aktif tetapi 3 detik kemudian event belum datang, dan (5) pengguna belum berinteraksi (belum ada pointerdown, keydown, atau input terisi), lakukan SATU location.reload() diam-diam. Tulis penanda sessionStorage (misalnya pwa-recovery-done) SEBELUM reload sehingga tidak mungkin berulang atau membuat loop. Bila sessionStorage diblokir, lewati pemulihan ini dan jangan reload. Tanpa teks, tanpa kedipan, tanpa pesan untuk pengguna. Pemulihan ini hanya satu dan tidak ada hubungannya dengan fitur pembaruan.',
       '',
+      'LARANGAN NOTIFIKASI (WAJIB, TANPA PENGECUALIAN)',
+      '- Satu-satunya elemen antarmuka install adalah kotak ikon Download di header. Tidak ada elemen lain yang menyampaikan status install.',
+      '- Dilarang membuat atau mempertahankan: toast, snackbar, banner, popup, modal, panel, tooltip otomatis, dialog alert(), confirm(), atau prompt() buatan sendiri, serta Notification API (Notification.requestPermission, showNotification) dan push notification, untuk keperluan install, status terpasang, pembatalan, kegagalan, ajakan, maupun panduan.',
+      '- Hapus tuntas semua sisa notifikasi install lama di website saya: fungsi seperti showToast atau announceInstalled, elemen kontainer dan CSS-nya, event dan state pengumuman, serta kunci storage yang hanya melayani notifikasi (misalnya pwa-install-toast-seen dan pwa-installed-announced-session). Jangan menyisakan kode mati, id yang menggantung, atau listener yatim.',
+      '- Status hanya ditampilkan lewat tombol Download itu sendiri: tampil dan aktif (siap dipasang), tampil nonaktif dengan aria-disabled="true" (menunggu browser), nonaktif dengan aria-busy="true" dan aria-label Memasang aplikasi (proses), atau hilang (sudah terpasang atau tidak didukung). Perubahan state tidak boleh disertai teks, animasi lapisan, atau elemen tambahan.',
+      '- Bila pengguna membatalkan dialog install: kembalikan tombol ke keadaan semula tanpa pesan. Browser memberi penawaran install baru hanya ketika event beforeinstallprompt menyala lagi, jadi bila belum ada event baru, tombol tampil nonaktif sampai event datang. Jangan memaksa reload, jangan memanggil prompt() otomatis, dan jangan menambahkan pesan penjelasan.',
+      '- Notifikasi milik fitur lain website yang tidak berkaitan dengan install (misalnya umpan balik tombol salin) tidak disentuh dan tidak diubah.',
+      '- Verifikasi wajib: cari di seluruh kode (HTML, CSS, JavaScript, service worker) kata toast, snackbar, banner, popup, announce, Notification, alert(, confirm(, lalu jelaskan setiap temuan yang tersisa dan pastikan tidak ada yang berkaitan dengan install.',
+      '',
       'LARANGAN FITUR PERBARUI (WAJIB)',
       '- Dilarang membuat notifikasi, banner, tombol, atau teks \"Perbarui\", \"Versi baru tersedia\", atau sejenisnya.',
       '- Dilarang membuat kode deteksi pembaruan: updatefound, registration.waiting, postMessage SKIP_WAITING, atau reload pada controllerchange',
@@ -1111,130 +1021,6 @@
   $('themeName').addEventListener('input', function () { renderPrompt(); save(); });
 
 
-  /* ---------- Toast premium: satu fungsi, satu elemen, satu timer, satu state ---------- */
-  var ICONS = {
-    success: '<svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>',
-    clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
-    info: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg>',
-    error: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16.5h.01"/></svg>',
-    download: '<svg viewBox="0 0 24 24"><path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg>',
-    share: '<svg viewBox="0 0 24 24"><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/><path d="M6 12v7a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-7"/></svg>'
-  };
-  var Toast = (function () {
-    var DURATION = 2000, DISMISS_DIST = 48, DISMISS_VEL = 0.5;
-    var root = $('toast'), card = $('toastCard'), iconEl = $('toastIcon'), titleEl = $('toastTitle');
-    var subEl = $('toastSub'), actBtn = $('toastAct'), barEl = $('toastBar');
-    var timer = 0, hideTimer = 0, barAnim = null, action = null, drag = null, visible = false, closing = false, outY = -14;
-    function popOpen() { try { return typeof root.showPopover === 'function' && root.matches(':popover-open'); } catch (e) { return false; } }
-    function popShow() {
-      try {
-        if (typeof root.showPopover !== 'function') return;
-        if (popOpen()) root.hidePopover();
-        root.showPopover();
-      } catch (e) {}
-    }
-    function popHide() { try { if (popOpen()) root.hidePopover(); } catch (e) {} }
-
-    function reduced() { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
-    function clearTimers() {
-      clearTimeout(timer); clearTimeout(hideTimer); timer = 0; hideTimer = 0;
-      if (barAnim) { try { barAnim.cancel(); } catch (e) {} barAnim = null; }
-    }
-    function releaseDrag() {
-      if (!drag) return;
-      var id = drag.id;
-      drag = null;
-      try { card.releasePointerCapture(id); } catch (e) {}
-    }
-    function setPose(x, y, opacity, ms) {
-      card.style.transition = (ms && !reduced()) ? 'transform ' + ms + 'ms cubic-bezier(.22,1,.36,1), opacity ' + ms + 'ms ease' : 'none';
-      card.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
-      card.style.opacity = String(opacity);
-    }
-    function finishHide() {
-      clearTimers(); releaseDrag();
-      visible = false; closing = false; action = null;
-      root.classList.remove('on'); popHide();
-      card.style.transition = 'none'; card.style.transform = ''; card.style.opacity = '';
-    }
-    function dismiss(x, y) {
-      if (!visible || closing) return;
-      closing = true;
-      clearTimeout(timer); timer = 0;
-      releaseDrag();
-      if (reduced()) { finishHide(); return; }
-      setPose(x, y, 0, 200);
-      clearTimeout(hideTimer);
-      hideTimer = setTimeout(finishHide, 230);
-    }
-    function show(o) {
-      clearTimers(); releaseDrag();
-      closing = false;
-      var kind = o.kind === 'error' ? 'error' : 'info';
-      var dur = DURATION;
-      outY = -14;
-      root.classList.toggle('err', kind === 'error');
-      card.setAttribute('role', kind === 'error' ? 'alert' : 'status');
-      card.setAttribute('aria-live', kind === 'error' ? 'assertive' : 'polite');
-      iconEl.innerHTML = ICONS[o.icon] || (kind === 'error' ? ICONS.error : ICONS.info);
-      titleEl.textContent = o.title || '';
-      subEl.textContent = o.sub || '';
-      subEl.hidden = !o.sub;
-      action = (o.action && typeof o.action.run === 'function') ? o.action.run : null;
-      actBtn.hidden = !action;
-      actBtn.textContent = action ? (o.action.label || 'Install') : '';
-      root.classList.add('on'); popShow();
-      visible = true;
-      setPose(0, outY, 0, 0);
-      void card.offsetWidth;
-      setPose(0, 0, 1, 220);
-      if (barEl.animate) {
-        barAnim = barEl.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: dur, easing: 'linear', fill: 'forwards' });
-      }
-      timer = setTimeout(function () { dismiss(0, outY); }, dur);
-    }
-
-    card.addEventListener('pointerdown', function (e) {
-      if (!visible || closing || drag) return;
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
-      if (e.target && e.target.closest && e.target.closest('.toast-act')) return;
-      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, dx: 0, dy: 0 };
-      try { card.setPointerCapture(e.pointerId); } catch (err) {}
-    });
-    card.addEventListener('pointermove', function (e) {
-      if (!drag || e.pointerId !== drag.id) return;
-      drag.dx = e.clientX - drag.x;
-      drag.dy = e.clientY - drag.y;
-      setPose(drag.dx, drag.dy, Math.max(0.2, 1 - Math.sqrt(drag.dx * drag.dx + drag.dy * drag.dy) / 220), 0);
-    });
-    function endDrag(e, cancelled) {
-      if (!drag || e.pointerId !== drag.id) return;
-      var d = drag;
-      releaseDrag();
-      var horizontal = Math.abs(d.dx) >= Math.abs(d.dy);
-      var dist = horizontal ? Math.abs(d.dx) : Math.abs(d.dy);
-      var vel = dist / Math.max(1, e.timeStamp - d.t);
-      if (!cancelled && (dist > DISMISS_DIST || (vel > DISMISS_VEL && dist > 8))) {
-        var dir = (horizontal ? d.dx : d.dy) < 0 ? -1 : 1;
-        dismiss(horizontal ? dir * 140 : d.dx, horizontal ? d.dy : dir * 90);
-      } else {
-        setPose(0, 0, 1, 160);
-      }
-    }
-    card.addEventListener('pointerup', function (e) { endDrag(e, false); });
-    card.addEventListener('pointercancel', function (e) { endDrag(e, true); });
-    actBtn.addEventListener('click', function () {
-      var run = action;
-      finishHide();
-      if (run) run();
-    });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && visible) dismiss(0, outY); });
-
-    return { show: show };
-  })();
-  function showToast(options) { Toast.show(options || {}); }
-  function toast(msg) { showToast({ title: msg, icon: 'success' }); }
-
   /* ---------- Salin ---------- */
   var CHECK = '<path d="M20 6L9 17l-5-5"/>';
   var COPY = '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>';
@@ -1245,7 +1031,6 @@
       b.querySelector('.copy-label').textContent = 'Tersalin';
       b.querySelector('.copy-icon').innerHTML = CHECK;
     });
-    toast('Prompt tersalin ke papan klip');
     clearTimeout(timer);
     timer = setTimeout(function () {
       $$('.copy-btn').forEach(function (b) {
@@ -1255,12 +1040,19 @@
       });
     }, 1800);
   }
+  function markCopyFailed() {
+    $$('.copy-btn').forEach(function (b) { b.querySelector('.copy-label').textContent = 'Salin manual'; });
+    clearTimeout(timer);
+    timer = setTimeout(function () {
+      $$('.copy-btn').forEach(function (b) { b.querySelector('.copy-label').textContent = 'Salin prompt'; });
+    }, 1800);
+  }
   function doCopy() {
     function fallback() {
       var t = document.createElement('textarea');
       t.value = plainFull; t.style.position = 'fixed'; t.style.opacity = '0';
       document.body.appendChild(t); t.select();
-      try { document.execCommand('copy'); markCopied(); } catch (e) { showToast({ title: 'Gagal menyalin', sub: 'Salin manual dari kotak prompt', kind: 'error' }); }
+      try { if (document.execCommand('copy')) markCopied(); else markCopyFailed(); } catch (e) { markCopyFailed(); }
       document.body.removeChild(t);
     }
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(plainFull).then(markCopied, fallback);
@@ -1280,137 +1072,49 @@
   $('viewCopy').addEventListener('click', reveal);
   $('gateBtn').addEventListener('click', reveal);
 
-  /* ---------- Tombol Download: instalasi PWA ---------- */
+  /* ---------- Tombol Download: instalasi PWA (tanpa notifikasi apa pun) ---------- */
   (function setupInstall() {
     var btn = $('appInstallBtn');
     var api = window.PWAInstall;
     if (!btn || !api) return;
-    var SEEN_KEY = 'pwa-install-toast-seen';
-    var memSeen = false, tapAt = 0, rendered = false;
 
-    /* Katalog teks notifikasi: satu-satunya sumber teks toast install. */
-    var TEXTS = {
-      invite:            { title: 'Pasang aplikasi ini', sub: 'Akses cepat dari layar utama', icon: 'download', action: 'Install' },
-      inviteIOS:         { title: 'Pasang aplikasi ini', sub: 'Ketuk Bagikan, lalu Tambah ke Layar Utama', icon: 'share' },
-      installing:        { title: 'Memasang aplikasi', sub: 'Ikuti dialog pemasangan browser', icon: 'download' },
-      cancelled:         { title: 'Instalasi dibatalkan', icon: 'clock' },
-      failed:            { title: 'Pemasangan tidak dapat dimulai', icon: 'error', kind: 'error' },
-      installedNew:      { title: 'Aplikasi berhasil terpasang', sub: 'Buka dari layar utama perangkat Anda', icon: 'success' },
-      installedExisting: { title: 'Aplikasi sudah terpasang', sub: 'Aplikasi sudah ada di perangkat Anda', icon: 'success' },
-      preparing:         { title: 'Menyiapkan pemasangan', sub: 'Ketuk tombol Download lagi sebentar lagi', icon: 'info' },
-      ready:             { title: 'Siap dipasang', sub: 'Ketuk Install untuk melanjutkan', icon: 'download', action: 'Install' },
-      openChrome:        { title: 'Membuka di Chrome', sub: 'Ketuk tombol Download lagi di Chrome', icon: 'info' },
-      unsupported:       { title: 'Install belum tersedia di browser ini', icon: 'error', kind: 'error' }
-    };
-    function say(key, run) {
-      var t = TEXTS[key];
-      var o = { title: t.title, sub: t.sub, icon: t.icon, kind: t.kind };
-      if (t.action && run) o.action = { label: t.action, run: run };
-      showToast(o);
+    function hide() {
+      if (document.activeElement === btn) { try { btn.blur(); } catch (e) {} }
+      btn.hidden = true;
     }
-
-    function seen() {
-      if (memSeen) return true;
-      try { if (localStorage.getItem(SEEN_KEY) === '1') return true; } catch (e) {}
-      try { if (sessionStorage.getItem(SEEN_KEY) === '1') return true; } catch (e) {}
-      return false;
-    }
-    function markSeen() {
-      memSeen = true;
-      try { localStorage.setItem(SEEN_KEY, '1'); return; } catch (e) {}
-      try { sessionStorage.setItem(SEEN_KEY, '1'); } catch (e) {}
-    }
-
     function render() {
       var busy = api.isProcessing();
-      if (api.isInstalled() && !busy) {
-        if (document.activeElement === btn) btn.blur();
-        btn.hidden = true;
-        return;
-      }
+      if (api.isInstalled() && !busy) { hide(); return; }
+      /* Tanpa dukungan install lewat kode (iPhone/Safari dan browser lain) dan bukan aplikasi Google: sembunyikan. */
+      if (!api.isInApp && (api.isIOS || !api.supportsPrompt)) { hide(); return; }
+      var ready = api.canPrompt() && !busy;
       btn.hidden = false;
       btn.disabled = busy;
       if (busy) btn.setAttribute('aria-busy', 'true'); else btn.removeAttribute('aria-busy');
-      btn.classList.toggle('ready', api.canPrompt() && !busy);
+      if (ready || api.isInApp || busy) btn.removeAttribute('aria-disabled'); else btn.setAttribute('aria-disabled', 'true');
+      btn.classList.toggle('ready', ready);
       var label = busy ? 'Memasang aplikasi' : 'Install aplikasi';
       btn.setAttribute('aria-label', label);
       btn.setAttribute('title', label);
     }
 
-    function notReady() {
-      if (api.isInApp) {
-        say('openChrome');
-        api.openInChrome();
-        return;
-      }
-      if (api.isIOS) { say('inviteIOS'); return; }
-      if (!api.supportsPrompt && Date.now() - api.loadedAt > 8000) {
-        say('unsupported');
-        return;
-      }
-      tapAt = Date.now();
-      say('preparing');
-    }
-
     function startInstall() {
-      if (api.isInstalled()) { render(); return; }
-      if (!api.canPrompt()) { notReady(); return; }
+      if (api.isInstalled() || api.isProcessing()) { render(); return; }
+      if (!api.canPrompt()) {
+        if (api.isInApp) api.openInChrome();
+        return;
+      }
       btn.disabled = true;
       btn.setAttribute('aria-busy', 'true');
       var pending = api.install();
-      say('installing');
-      pending.then(function (result) {
-        if (result === 'dismissed') say('cancelled');
-        else if (result === 'unavailable') say('failed');
-        render();
-      });
-    }
-
-    function maybeInvite() {
-      if (!rendered || seen() || api.isInstalled()) return;
-      if (!(api.canPrompt() || api.isIOS)) return;
-      if (document.visibilityState !== 'visible') return;
-      markSeen();
-      if (api.isIOS) say('inviteIOS');
-      else say('invite', startInstall);
-    }
-
-    function onState() {
-      render();
-      if (tapAt) {
-        var recent = Date.now() - tapAt < 10000;
-        if (api.canPrompt() && recent) {
-          tapAt = 0;
-          markSeen();
-          say('ready', startInstall);
-          return;
-        }
-        if (!recent) tapAt = 0;
-      }
-      maybeInvite();
+      pending.then(render, render);
     }
 
     btn.addEventListener('click', startInstall);
-    window.addEventListener('pwa-install-state', onState);
-    function showInstalled(kind) {
-      render();
-      say(kind === 'existing' ? 'installedExisting' : 'installedNew');
-      api.ackAnnounced(kind);
-    }
-    function flushInstalled() {
-      var kind = api.pending;
-      if (!kind || !rendered || document.visibilityState !== 'visible') return;
-      api.pending = null;
-      showInstalled(kind);
-    }
-    window.addEventListener('pwa-installed-announce', flushInstalled);
-    document.addEventListener('visibilitychange', flushInstalled);
-    window.addEventListener('focus', flushInstalled);
-    window.addEventListener('pageshow', flushInstalled);
+    window.addEventListener('pwa-install-state', render);
+    document.addEventListener('visibilitychange', render);
+    window.addEventListener('pageshow', render);
     render();
-    requestAnimationFrame(function () {
-      requestAnimationFrame(function () { rendered = true; flushInstalled(); maybeInvite(); });
-    });
   })();
 
   restore();
