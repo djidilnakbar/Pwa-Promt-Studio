@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#1d3fbf">
 <meta name="description" content="Buat prompt AI untuk mengubah website Anda menjadi aplikasi PWA yang bisa diinstal.">
 <title>Prompt PWA Studio</title>
 
@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Prompt PWA">
+<meta name="apple-mobile-web-app-title" content="promptPWA">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 
 
@@ -1176,26 +1176,16 @@
     var btn = $('appInstallBtn');
     var api = window.PWAInstall;
     if (!btn || !api) return;
-    var SEEN_KEY = 'pwa-install-toast-seen';
-    var memSeen = false, tapAt = 0, rendered = false;
+    var tapAt = 0;
     var IOS_SUB = 'Ketuk Bagikan, lalu Tambah ke Layar Utama';
-
-    function seen() {
-      if (memSeen) return true;
-      try { if (localStorage.getItem(SEEN_KEY) === '1') return true; } catch (e) {}
-      try { if (sessionStorage.getItem(SEEN_KEY) === '1') return true; } catch (e) {}
-      return false;
-    }
-    function markSeen() {
-      memSeen = true;
-      try { localStorage.setItem(SEEN_KEY, '1'); return; } catch (e) {}
-      try { sessionStorage.setItem(SEEN_KEY, '1'); } catch (e) {}
-    }
 
     function render() {
       var busy = api.isProcessing();
       if (api.isInstalled() && !busy) {
-        if (document.activeElement === btn) btn.blur();
+        if (document.activeElement === btn) {
+          var brand = document.querySelector('.brand');
+          if (brand) { brand.setAttribute('tabindex', '-1'); brand.focus({ preventScroll: true }); }
+        }
         btn.hidden = true;
         return;
       }
@@ -1237,28 +1227,17 @@
       });
     }
 
-    function maybeInvite() {
-      if (!rendered || seen() || api.isInstalled()) return;
-      if (!(api.canPrompt() || api.isIOS)) return;
-      if (document.visibilityState !== 'visible') return;
-      markSeen();
-      if (api.isIOS) showToast({ title: 'Pasang aplikasi ini', sub: IOS_SUB, icon: 'share' });
-      else showToast({ title: 'Pasang aplikasi ini', sub: 'Akses cepat dari layar utama', icon: 'download', action: { label: 'Install', run: startInstall } });
-    }
-
     function onState() {
       render();
       if (tapAt) {
         var recent = Date.now() - tapAt < 10000;
         if (api.canPrompt() && recent) {
           tapAt = 0;
-          markSeen();
           showToast({ title: 'Siap dipasang', sub: 'Ketuk Install untuk melanjutkan', icon: 'download', action: { label: 'Install', run: startInstall } });
           return;
         }
         if (!recent) tapAt = 0;
       }
-      maybeInvite();
     }
 
     btn.addEventListener('click', startInstall);
@@ -1268,9 +1247,6 @@
       showToast({ title: 'Aplikasi berhasil terpasang', icon: 'success' });
     });
     render();
-    requestAnimationFrame(function () {
-      requestAnimationFrame(function () { rendered = true; maybeInvite(); });
-    });
   })();
 
   restore();
