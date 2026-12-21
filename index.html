@@ -71,7 +71,8 @@
     (document.referrer || '').indexOf('android-app://com.google.android.googlequicksearchbox') === 0);
   function openInChrome() {
     location.href = 'intent://' + location.host + location.pathname + location.search +
-      '#Intent;scheme=https;package=com.android.chrome;end';
+      '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' +
+      encodeURIComponent(location.href) + ';end';
   }
 
   window.PWAInstall = {
@@ -782,6 +783,7 @@
     'LARANGAN FITUR PERBARUI (WAJIB)',
     'STANDAR KUALITAS PROFESIONAL, KINERJA, DAN KERAPIAN (WAJIB)',
     'PROSES WAJIB SEBELUM MENJAWAB',
+    'VERIFIKASI AKHIR ANTI BUG (WAJIB LULUS SEBELUM DIKIRIM)',
     'KODE WEBSITE SAYA'
   ];
 
@@ -941,6 +943,14 @@
       '8. Baru kirim jawaban dengan ringkasan perubahan, daftar file, hasil pemeriksaan yang benar-benar dilakukan, keterbatasan yang masih ada, serta langkah uji manual yang spesifik',
       '9. Audit kualitas prompt yang akan dipakai: pastikan tidak ada instruksi ganda yang bertentangan, istilah teknis konsisten, angka/durasi konsisten, urutan kerja logis, dan seluruh kriteria keberhasilan dapat diverifikasi.',
       '10. Jangan menghapus persyaratan penting hanya untuk mempersingkat prompt. Jika perlu merapikan, pertahankan seluruh maksud teknis dan kelompokkan instruksi berdasarkan prioritas.',
+      '',
+      'VERIFIKASI AKHIR ANTI BUG (WAJIB LULUS SEBELUM DIKIRIM)',
+      '- Kerjakan bertahap: manifest, lalu service worker, lalu tombol Install, lalu toast. Periksa tiap tahap sebelum lanjut.',
+      '- Kirim setiap file yang diubah secara LENGKAP, tanpa potongan, tanpa "..." dan tanpa komentar "kode lama di sini".',
+      '- Setiap id, kelas, fungsi, dan path file yang dipanggil harus benar-benar ada. Tidak boleh ada error atau peringatan merah di Console.',
+      '- Uji skenario ini satu per satu: Chrome Android, aplikasi Google (hasil pencarian), Chrome desktop, iPhone Safari, mode offline, install dibatalkan, aplikasi sudah terpasang, dan setelah aplikasi dihapus.',
+      '- Di aplikasi Google pada Android, membuka halaman di Chrome lewat intent:// (dengan S.browser_fallback_url) adalah perilaku yang benar dan menjadi pengecualian dari aturan toast untuk browser yang tidak mendukung.',
+      '- Buat tabel hasil: skenario, hasil yang diharapkan, dan status (Lulus, Gagal, atau Belum diuji). Perbaiki semua yang Gagal. Jangan menulis Lulus untuk hal yang tidak benar-benar diuji.',
       '',
       'KODE WEBSITE SAYA',
       block
