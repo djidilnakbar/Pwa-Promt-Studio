@@ -25,7 +25,9 @@
   var KEY = 'pwa-installed';
   var deferredPrompt = null;
   var relatedInstalled = false;
+  var relatedState = navigator.getInstalledRelatedApps ? 'pending' : 'none';
   var processing = false;
+  var processingTimer = null;
 
   function readFlag() { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } }
   function writeFlag(on) { try { if (on) localStorage.setItem(KEY, '1'); else localStorage.removeItem(KEY); } catch (e) {} }
@@ -39,16 +41,29 @@
   function isInstalled() {
     if (runningAsApp()) return true;
     if (deferredPrompt) return false;
-    return relatedInstalled || readFlag();
+    /* Pengecekan resmi browser adalah sumber utama; penanda localStorage hanya cadangan bila API tidak tersedia atau gagal. */
+    if (relatedState === 'pending') return false;
+    if (relatedState === 'done') return relatedInstalled;
+    return readFlag();
+  }
+  function setProcessing(on) {
+    processing = on;
+    clearTimeout(processingTimer);
+    if (on) processingTimer = setTimeout(function () { processing = false; notify(); }, 20000);
   }
   function checkRelated() {
     if (!navigator.getInstalledRelatedApps) return;
     try {
       navigator.getInstalledRelatedApps().then(function (apps) {
         var found = !!(apps && apps.length);
-        if (found !== relatedInstalled) { relatedInstalled = found; notify(); }
-      }).catch(function () {});
-    } catch (e) {}
+        relatedState = 'done';
+        if (!found && !runningAsApp() && !deferredPrompt) writeFlag(false);
+        relatedInstalled = found;
+        notify();
+      }).catch(function () {
+        if (relatedState === 'pending') { relatedState = 'none'; notify(); }
+      });
+    } catch (e) { relatedState = 'none'; }
   }
 
   window.PWAInstall = {
@@ -67,7 +82,7 @@
       try {
         var result = promptEvent.prompt();
         return Promise.resolve(result).then(function () { return promptEvent.userChoice; }).then(function (choice) {
-          if (choice && choice.outcome === 'accepted') { processing = true; writeFlag(true); notify(); return 'accepted'; }
+          if (choice && choice.outcome === 'accepted') { setProcessing(true); notify(); return 'accepted'; }
           return 'dismissed';
         });
       } catch (error) { return Promise.resolve('unavailable'); }
@@ -78,13 +93,14 @@
     event.preventDefault();
     deferredPrompt = event;
     relatedInstalled = false;
-    processing = false;
+    setProcessing(false);
     writeFlag(false);
     notify();
   });
   window.addEventListener('appinstalled', function () {
     deferredPrompt = null;
-    processing = false;
+    setProcessing(false);
+    relatedInstalled = true;
     writeFlag(true);
     notify();
   });
@@ -386,6 +402,7 @@
   .dl-btn:focus-visible { outline: 3px solid var(--accent-ring); outline-offset: 2px; }
   .dl-btn.ready { color: var(--accent); border-color: var(--accent-ring); }
   .dl-btn:disabled { cursor: progress; opacity: .6; }
+  .dl-btn.ready::after { content: ""; position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px #fff; }
   @media (max-width: 520px) {
     .bar-in { gap: 10px; }
     .brand { min-width: 0; }
@@ -778,12 +795,14 @@
       'Aksesibilitas: elemen button type="button" dengan aria-label dan title "Install aplikasi" (menjadi "Memasang aplikasi" saat proses), tanpa teks di dalam tombol, kontras ikon minimal 3:1 terhadap latar, dan mengikuti mode gelap bila website mendukung.',
       'Perilaku klik: satu ketukan langsung menjalankan Install tanpa langkah perantara. Bila deferredPrompt tersedia, prompt() dipanggil langsung dari klik; bila belum, tampilkan toast sesuai aturan kesiapan. Semua informasi status disampaikan lewat toast (lihat bagian NOTIFIKASI TOAST PREMIUM).',
       'SIKLUS TAMPIL TOMBOL DOWNLOAD (WAJIB, otomatis tanpa refresh). (a) Saat aplikasi BELUM terpasang (isInstalled() salah): tombol tampil normal dan aktif. (b) Saat aplikasi SUDAH terpasang (isInstalled() benar, termasuk saat dibuka dari ikon terpasang maupun dari tab browser): tombol hilang otomatis. Beri atribut hidden dan display: none !important, bukan sekadar menonaktifkan atau menurunkan opasitas, dan jangan menyisakan ruang kosong atau menggeser tata letak header. Bila tombol sedang fokus, pindahkan fokus ke elemen aman lebih dulu. Perubahan terjadi seketika tanpa refresh dan tanpa toast tambahan, dipicu dari fungsi render yang sama dengan semua pemicu pengecekan (load, pageshow, visibilitychange, appinstalled, perubahan display-mode). (c) Bila aplikasi kemudian dihapus dari perangkat dan beforeinstallprompt menyala lagi (bukti BELUM terpasang), tombol muncul kembali otomatis dan aktif lagi, sehingga pengguna tidak pernah terkunci tanpa jalan memasang ulang. (d) Pada Safari iPhone dan iPad, tombol hanya hilang bila halaman dibuka dari Layar Utama (mode standalone), karena itu satu-satunya deteksi yang tersedia; jelaskan batas ini secara jujur di ringkasan akhir.',
+      'JAMINAN TOMBOL SELALU MUNCUL (WAJIB): tombol Download ditulis statis di markup HTML header, terlihat secara default tanpa atribut hidden, tanpa display: none, dan tanpa kelas penyembunyi di CSS awal. Tombol TIDAK dibuat lewat JavaScript dan TIDAK bergantung pada deferredPrompt atau event beforeinstallprompt: tombol tampil sejak render pertama, meski event belum datang, browser tidak mendukungnya, atau JavaScript gagal. Tombol hanya boleh disembunyikan oleh satu fungsi render ketika isInstalled() bernilai benar. Dilarang menyembunyikannya dengan media query, overflow header, atau z-index yang tertimpa; tombol wajib terlihat penuh di layar 320px sampai desktop.',
+      'Bila tombol tidak muncul, periksa dan perbaiki SEMUA penyebab ini satu per satu: (1) penanda localStorage usang yang membuat isInstalled() salah menyimpulkan sudah terpasang; (2) atribut hidden atau display: none bawaan; (3) tampilan digantungkan pada deferredPrompt; (4) media query atau kelas CSS yang menyembunyikannya di layar tertentu; (5) header dengan overflow: hidden atau lebar yang memotong tombol; (6) error JavaScript sebelum fungsi render berjalan; (7) service worker yang menyajikan HTML lama dari cache (naikkan versi cache setiap perubahan dan buat navigasi memakai jaringan lebih dulu).',
       'Kerapian posisi: grup kontrol header memakai flex dengan gap 8px, tombol flex: 0 0 auto agar tidak menyusut, teks judul yang dipangkas dengan ellipsis bila perlu (bukan tombol), aman di layar 320px sampai desktop, mendukung safe-area, dan tidak menimbulkan scroll horizontal.',
       'Dilarang membuat label, lencana, tautan, catatan, atau panel bernama Petunjuk atau panduan manual. Tombol hanya berisi ikon.',
       'Jangan mengubah tinggi header, menggeser layout, atau mengubah hierarki navigasi tanpa alasan teknis yang kuat. Hapus tombol, tautan, atau banner Install lama hanya setelah fungsinya dipindahkan ke tombol Download dan terbukti berjalan, lalu rapikan CSS dan JavaScript yang tidak terpakai.',
       '',
       'ATURAN PERILAKU INSTALL DAN DETEKSI TERPASANG (WAJIB)',
-      '- Buat satu fungsi isInstalled() sebagai satu-satunya sumber kebenaran status terpasang. Fungsi ini memeriksa secara berlapis: (a) matchMedia untuk display-mode standalone, fullscreen, minimal-ui, dan window-controls-overlay; (b) navigator.standalone untuk iOS; (c) document.referrer berawalan android-app://; (d) navigator.getInstalledRelatedApps() bila tersedia, dibungkus try/catch dan penanganan Promise, yang dapat mengenali aplikasi terpasang walau halaman dibuka di tab browser; (e) penanda localStorage (misalnya pwa-installed) yang ditulis saat event appinstalled atau saat userChoice accepted, dibungkus try/catch.',
+      '- Buat satu fungsi isInstalled() sebagai satu-satunya sumber kebenaran status terpasang. Urutan pengecekan: (a) matchMedia untuk display-mode standalone, fullscreen, minimal-ui, dan window-controls-overlay; (b) navigator.standalone untuk iOS; (c) document.referrer berawalan android-app://; (d) navigator.getInstalledRelatedApps() bila tersedia, dibungkus try/catch dan penanganan Promise: hasilnya menjadi sumber UTAMA untuk halaman yang dibuka di tab browser, dan bila hasilnya kosong, hapus penanda localStorage yang usang; (e) penanda localStorage (misalnya pwa-installed) hanya CADANGAN yang dipakai bila getInstalledRelatedApps tidak tersedia atau gagal, ditulis HANYA saat event appinstalled atau saat halaman berjalan standalone, dibungkus try/catch. Dilarang menulis penanda saat userChoice accepted saja, karena pengguna bisa membatalkan pemasangan di tengah jalan. Selama pengecekan asinkron (d) belum selesai, anggap BELUM terpasang sehingga tombol tetap tampil. Status Memasang wajib punya batas waktu 20 detik agar tombol tidak terkunci bila appinstalled tidak pernah datang.',
       '- Event beforeinstallprompt yang berhasil menyala adalah bukti bahwa aplikasi BELUM terpasang: pada saat itu hapus penanda localStorage yang usang dan tampilkan Install sebagai aktif. Dengan begitu aplikasi yang sudah dihapus dari perangkat dapat dipasang lagi.',
       '- Jalankan ulang pengecekan saat halaman dimuat, pageshow, visibilitychange, appinstalled, perubahan display-mode, dan tepat sebelum prompt() dipanggil. Perbarui tampilan tombol dari satu fungsi render yang sama.',
       '- Jika isInstalled() bernilai benar: tombol Download HILANG otomatis sesuai SIKLUS TAMPIL TOMBOL DOWNLOAD sehingga prompt() tidak mungkin dipicu. Pengguna tidak boleh bisa menginstal lagi aplikasi yang sudah ada di perangkat.',
@@ -840,7 +859,7 @@
       '1. Baca seluruh kode website saya dan catat semua file, path, fitur, dan semua elemen Install yang ada',
       '2. Tempatkan satu tombol ikon Download di sisi kanan header sesuai aturan; bila ada tombol tiga titik khusus Install, gantikan dan hapus seluruh sisanya. Terapkan tampilan yang sangat rapi, profesional, dan mewah, lalu bersihkan seluruh akses Install duplikat tanpa menghapus fungsi instalasi',
       '3. Periksa ulang satu per satu: sintaks, tanda kurung dan kutip, JSON valid, nama variabel, urutan pemuatan skrip, kecocokan semua path, dan tidak ada sisa kode tombol lama',
-      '4. Verifikasi alur: satu ketukan pada tombol Download langsung membuka prompt install pada browser yang mendukung, dan menampilkan toast status singkat pada Safari/iOS dan browser lain yang belum mendukung; tombol dapat difokus dan ditekan dengan keyboard (Enter dan Spasi). Verifikasi status terpasang: saat aplikasi berjalan dari ikon terpasang, saat dibuka di tab browser dengan aplikasi sudah terpasang, dan saat belum terpasang; pada dua kondisi pertama tombol Download harus HILANG sepenuhnya tanpa sisa ruang kosong di header, dan pada kondisi terakhir tombol harus tampil dan aktif. Uji juga bahwa tombol hilang seketika tanpa refresh saat event appinstalled datang, dan muncul kembali setelah aplikasi dihapus dan beforeinstallprompt menyala lagi. Pastikan tidak ada tombol Install duplikat dan tidak tersisa elemen tiga titik. Verifikasi toast: muncul di bagian atas, garis progres menyusut ke kiri selama 2 detik lalu toast hilang otomatis, dapat ditutup dengan geser ke kiri, kanan, atas, dan bawah sebelum 2 detik, tidak menumpuk saat dipicu berulang, dan warnanya serasi dengan website. Uji kunjungan pertama secara nyata: di Chrome DevTools buka Application, pilih Clear site data dan Unregister service worker, lalu muat halaman SEKALI tanpa refresh manual; pastikan service worker berstatus activated dan mengendalikan halaman, event beforeinstallprompt tertangkap, toast ajakan tampil tepat satu kali, dan tombol Download langsung berfungsi. Muat ulang lagi dan pastikan toast ajakan tidak muncul lagi. Pastikan tidak pernah muncul toast Install belum tersedia saat halaman dimuat. Periksa Application > Manifest tanpa peringatan installability, dan tab Network bahwa sw.js, manifest, dan semua ikon berstatus 200 tanpa redirect.',
+      '4. Verifikasi alur: satu ketukan pada tombol Download langsung membuka prompt install pada browser yang mendukung, dan menampilkan toast status singkat pada Safari/iOS dan browser lain yang belum mendukung; tombol dapat difokus dan ditekan dengan keyboard (Enter dan Spasi). Verifikasi status terpasang: saat aplikasi berjalan dari ikon terpasang, saat dibuka di tab browser dengan aplikasi sudah terpasang, dan saat belum terpasang; pada dua kondisi pertama tombol Download harus HILANG sepenuhnya tanpa sisa ruang kosong di header, dan pada kondisi terakhir tombol harus tampil dan aktif. Uji juga bahwa tombol hilang seketika tanpa refresh saat event appinstalled datang, dan muncul kembali setelah aplikasi dihapus dan beforeinstallprompt menyala lagi. Uji juga ketahanan tombol: (a) muat halaman di tab browser tanpa aplikasi terpasang dan tanpa event beforeinstallprompt, tombol WAJIB tetap tampil; (b) isi localStorage pwa-installed = 1 secara manual pada kondisi belum terpasang, tombol WAJIB tetap tampil (tidak terkunci oleh penanda usang); (c) pada layar 320px tombol terlihat penuh. Pastikan tidak ada tombol Install duplikat dan tidak tersisa elemen tiga titik. Verifikasi toast: muncul di bagian atas, garis progres menyusut ke kiri selama 2 detik lalu toast hilang otomatis, dapat ditutup dengan geser ke kiri, kanan, atas, dan bawah sebelum 2 detik, tidak menumpuk saat dipicu berulang, dan warnanya serasi dengan website. Uji kunjungan pertama secara nyata: di Chrome DevTools buka Application, pilih Clear site data dan Unregister service worker, lalu muat halaman SEKALI tanpa refresh manual; pastikan service worker berstatus activated dan mengendalikan halaman, event beforeinstallprompt tertangkap, toast ajakan tampil tepat satu kali, dan tombol Download langsung berfungsi. Muat ulang lagi dan pastikan toast ajakan tidak muncul lagi. Pastikan tidak pernah muncul toast Install belum tersedia saat halaman dimuat. Periksa Application > Manifest tanpa peringatan installability, dan tab Network bahwa sw.js, manifest, dan semua ikon berstatus 200 tanpa redirect.',
       '5. Perbaiki semua temuan, lalu ulangi pemeriksaan sampai seluruh pemeriksaan yang dapat dilakukan lulus. Jangan mengklaim pengujian browser/perangkat telah dilakukan jika memang tidak dijalankan',
       '6. Lakukan audit akhir: konsistensi nama file dan path, validitas JSON, urutan pemuatan skrip, event listener, timer, cleanup, aksesibilitas, responsive layout, keamanan input, dan regresi fitur lama',
       '7. Jika lingkungan memungkinkan, jalankan pemeriksaan sintaks, validasi HTML/JSON, dan uji fungsional pada Chrome. Catat hasil aktual, termasuk yang belum dapat diuji',
